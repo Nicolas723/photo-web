@@ -118,14 +118,6 @@ Los cambios de **Inicio, Tema, Textos y Ajustes** se guardan primero como **borr
 
 El medidor del Resumen avisa cuando te acercas a los topes gratuitos de R2. Al llegar al límite, el panel rechaza las subidas nuevas y te dice qué hacer: borrar fotos que no uses, subir el límite en "Resumen" o esperar al mes siguiente.
 
-### Traducción automática
-
-El botón **Traducir automáticamente** rellena los campos en inglés a partir del español (puedes editarlos después). Está desactivado hasta configurar AI Gateway:
-
-1. En Vercel → AI Gateway, crea una clave (API key).
-2. Pon `AI_GATEWAY_API_KEY=<tu clave>` en `.env.local` y en Vercel → Settings → Environment Variables.
-3. En Vercel, haz un nuevo despliegue (Redeploy). En local, reinicia el servidor.
-
 ## Límites de uso de R2
 
 El plan gratuito de R2 tiene topes y el servidor **rechaza las subidas** que los superarían:

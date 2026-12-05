@@ -1,7 +1,6 @@
 'use client'
 
-import { useId, useRef } from 'react'
-import { TranslateControls, type TranslateAction } from './translation'
+import { useId } from 'react'
 
 const field =
   'w-full border-b border-line bg-transparent py-2 text-lg outline-none transition-colors focus-visible:border-accent aria-[invalid=true]:border-accent'
@@ -16,17 +15,11 @@ type Props = {
   multiline?: boolean
   required?: boolean
   error?: string
-  /** Acción de traducir; por defecto la del `TranslationProvider` del panel. */
-  translate?: TranslateAction
-  /** Si la traducción está disponible; por defecto lo que diga el `TranslationProvider`. */
-  available?: boolean
 }
 
-/** Par de campos es/en. El botón de traducir rellena el campo en inglés, que sigue siendo editable. */
-export function LocalizedField({ name, label: text, es = '', en = '', multiline, required, error, translate, available }: Props) {
+/** Par de campos es/en; el inglés se escribe a mano. */
+export function LocalizedField({ name, label: text, es = '', en = '', multiline, required, error }: Props) {
   const id = useId()
-  const esRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
-  const enRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
   const errId = error ? `${id}-err` : undefined
   const Tag = multiline ? 'textarea' : 'input'
   const extra = multiline ? { rows: 4 } : { type: 'text' }
@@ -39,7 +32,6 @@ export function LocalizedField({ name, label: text, es = '', en = '', multiline,
         </label>
         <Tag
           {...extra}
-          ref={esRef}
           id={`${id}-es`}
           name={`${name}_es`}
           defaultValue={es}
@@ -55,20 +47,10 @@ export function LocalizedField({ name, label: text, es = '', en = '', multiline,
         )}
       </div>
       <div className="grid gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <label htmlFor={`${id}-en`} className={label}>
-            {text} (en)
-          </label>
-          <TranslateControls
-            getEs={() => esRef.current?.value ?? ''}
-            onResult={(t) => {
-              if (enRef.current) enRef.current.value = t
-            }}
-            translate={translate}
-            available={available}
-          />
-        </div>
-        <Tag {...extra} ref={enRef} id={`${id}-en`} name={`${name}_en`} defaultValue={en ?? ''} className={field} />
+        <label htmlFor={`${id}-en`} className={label}>
+          {text} (en)
+        </label>
+        <Tag {...extra} id={`${id}-en`} name={`${name}_en`} defaultValue={en ?? ''} className={field} />
       </div>
     </div>
   )
