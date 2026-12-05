@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { listFavorites } from '@/server/galleries/visitors'
 import { assertSameOrigin } from '@/server/auth'
 import { requireGalleryAccess } from '@/server/galleries/access'
 import { downloadName, resolveDownloadKey, type DownloadPhoto } from '@/server/galleries/downloads'
@@ -20,14 +22,10 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 
 type Row = { photos: (DownloadPhoto & { status: string }) | null }
 
-/**
- * TODO(Tarea 7): ids de las favoritas del visitante actual. Hasta entonces no hay visitante ni favoritas
- * (devuelve null → 400 `no-visitor`).
- */
-async function favoriteIds(_galleryId: string, visitorId: string | undefined): Promise<string[] | null> {
-  void _galleryId
-  void visitorId
-  return null
+/** Ids de las favoritas del visitante actual (null sin visitante → 400 `no-visitor`). */
+async function favoriteIds(db: SupabaseClient, visitorId: string | undefined): Promise<string[] | null> {
+  // `requireGalleryAccess` solo devuelve visitorId si la fila existe en esta galería.
+  return visitorId ? listFavorites(db, visitorId) : null
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -54,7 +52,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
   let wanted: Set<string> | null = null // null = todas
   if (photoIds === 'favorites') {
-    const ids = await favoriteIds(gallery.id, visitorId)
+    const ids = await favoriteIds(db, visitorId)
     if (!ids) return json({ error: 'no-visitor' }, 400)
     wanted = new Set(ids)
   } else if (photoIds !== 'all') {

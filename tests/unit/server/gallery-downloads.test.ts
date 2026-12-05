@@ -38,13 +38,16 @@ describe('resolveDownloadKey / availableFormats / downloadName', () => {
 const access = vi.fn()
 const events: Record<string, unknown>[] = []
 let rows: unknown[] = []
+let favRows: { photo_id: string }[] = []
 vi.mock('@/server/galleries/access', () => ({ requireGalleryAccess: (...a: unknown[]) => access(...a) }))
 vi.mock('@/server/supabase', () => ({
   createSupabaseAdminClient: () => ({
     from: (t: string) =>
       t === 'gallery_events'
         ? { insert: async (r: Record<string, unknown>) => (events.push(r), { error: null }) }
-        : { select: () => ({ eq: () => ({ order: async () => ({ data: rows, error: null }) }) }) },
+        : t === 'gallery_favorites'
+          ? { select: () => ({ eq: async () => ({ data: favRows, error: null }) }) }
+          : { select: () => ({ eq: () => ({ order: async () => ({ data: rows, error: null }) }) }) },
   }),
 }))
 
@@ -65,6 +68,7 @@ beforeEach(() => {
   stubEnv(fullEnv())
   events.length = 0
   access.mockReset().mockResolvedValue({ gallery })
+  favRows = []
   rows = [jpeg, raw].map((p) => ({ photos: { ...p, status: 'ready' } }))
 })
 
@@ -95,6 +99,16 @@ describe('POST /g/<token>/descargas', () => {
     const res = await post({ photoIds: 'favorites', format: 'web' })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'no-visitor' })
+  })
+  it("'favorites' con visitante → solo sus favoritas, con el visitante en el evento", async () => {
+    access.mockResolvedValue({ gallery, visitorId: 'vid' })
+    favRows = [{ photo_id: B }, { photo_id: FOREIGN }]
+    const res = await post({ photoIds: 'favorites', format: 'web' })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { files: unknown[] }).files).toHaveLength(1)
+    expect(events).toEqual([{ gallery_id: 'gid', kind: 'download', photo_ids: [B], format: 'web', visitor_id: 'vid' }])
+    favRows = []
+    expect((await post({ photoIds: 'favorites', format: 'web' })).status).toBe(400)
   })
   it('firma attachment + filename*, numera en orden de galería y registra el evento sin nombres', async () => {
     const res = await post({ photoIds: [B, A], format: 'full' })

@@ -12,6 +12,7 @@ import { galleryState, getGalleryByToken, requireGalleryAccess } from '@/server/
 import { galleryPreviewKey, GALLERY_PREVIEW_WIDTHS } from '@/server/media/keys'
 import { presignView } from '@/server/r2'
 import { getServerEnv } from '@/server/env'
+import { listFavorites } from '@/server/galleries/visitors'
 import { createSupabaseAdminClient } from '@/server/supabase'
 import { enterGallery } from './actions'
 
@@ -52,6 +53,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
     )
   }
 
+  const initialFavorites = access.visitorId ? await listFavorites(db, access.visitorId) : null
   const { photos, downloadable } = await loadPhotos(db, row.id, locale)
   const g = (row.gallery ?? {}) as { defaultView?: ViewId; enabledViews?: ViewId[] }
   const enabledViews = g.enabledViews?.filter((v) => VIEW_IDS.includes(v)) ?? []
@@ -69,6 +71,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
         locale={locale}
         defaultView={defaultView}
         enabledViews={views}
+        initialFavorites={initialFavorites}
       />
     </>
   )

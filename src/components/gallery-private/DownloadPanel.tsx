@@ -8,7 +8,7 @@ import { BLOB_LIMIT_BYTES, zipFileName } from '@/lib/gallery/zip'
 
 export type DownloadablePhoto = { id: string; hasFull: boolean }
 
-type Scope = 'selected' | 'all' | 'one'
+type Scope = 'selected' | 'all' | 'one' | 'favorites'
 
 const TEXT = {
   es: {
@@ -19,6 +19,7 @@ const TEXT = {
     web: 'Web (ligero)',
     selected: (n: number) => `Seleccionadas (${n})`,
     all: (n: number) => `Todas (${n})`,
+    favorites: (n: number) => `Favoritas (${n})`,
     one: 'Esta foto',
     download: 'Descargar',
     working: 'Preparando…',
@@ -40,6 +41,7 @@ const TEXT = {
     web: 'Web (lightweight)',
     selected: (n: number) => `Selected (${n})`,
     all: (n: number) => `All (${n})`,
+    favorites: (n: number) => `Favorites (${n})`,
     one: 'This photo',
     download: 'Download',
     working: 'Preparing…',
@@ -67,14 +69,23 @@ type Props = {
   photoId?: string
   /** Host del endpoint S3 de R2 (lo da el servidor): el service worker del ZIP solo acepta URLs de ese host. */
   zipHost: string
+  /** Ids de las favoritas del visitante; `undefined` si no hay visitante identificado. */
+  favoriteIds?: string[]
+  /** Cambia cuando la barra pide descargar las favoritas: fija ese alcance. */
+  favoritesRequest?: number
 }
 
 /** Descarga de fotos: formato (radios) y alcance (esta foto, selección o todas). Una foto → enlace directo; varias → ZIP. */
-export function DownloadPanel({ token, locale, allowed, photos, selectedIds = [], mode = 'bar', photoId, zipHost }: Props) {
+export function DownloadPanel({ token, locale, allowed, photos, selectedIds = [], mode = 'bar', photoId, zipHost, favoriteIds, favoritesRequest = 0 }: Props) {
   const tx = TEXT[locale]
   const uid = useId()
   const single = mode === 'single'
   const [scope, setScope] = useState<Scope>('selected')
+  const [seenRequest, setSeenRequest] = useState(favoritesRequest)
+  if (seenRequest !== favoritesRequest) {
+    setSeenRequest(favoritesRequest)
+    setScope('favorites')
+  }
   const [format, setFormat] = useState<DownloadFormat | null>(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<ZipProgress | null>(null)
@@ -82,7 +93,8 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
   const abort = useRef<AbortController | null>(null)
 
   const effectiveScope: Scope = single ? 'one' : scope
-  const ids = effectiveScope === 'one' ? (photoId ? [photoId] : []) : effectiveScope === 'all' ? photos.map((p) => p.id) : selectedIds
+  const ids =
+    effectiveScope === 'one' ? (photoId ? [photoId] : []) : effectiveScope === 'all' ? photos.map((p) => p.id) : effectiveScope === 'favorites' ? (favoriteIds ?? []) : selectedIds
   const chosen = photos.filter((p) => ids.includes(p.id))
   const gallery = { download_formats: allowed }
   const offered = offeredFormats(gallery, chosen.map((p) => ({ has_full_jpg: p.hasFull })))
@@ -103,7 +115,7 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
       const res = await fetch(`/g/${token}/descargas`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoIds: chosen.map((p) => p.id), format: current, zip: chosen.length > 1 }),
+        body: JSON.stringify({ photoIds: effectiveScope === 'favorites' ? 'favorites' : chosen.map((p) => p.id), format: current, zip: chosen.length > 1 }),
         signal: ctl.signal,
       })
       if (!res.ok) throw new ZipError('failed')
@@ -148,12 +160,18 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
             <input type="radio" name={`${uid}-scope`} checked={scope === 'all'} onChange={() => setScope('all')} />
             {tx.all(photos.length)}
           </label>
-          {/* TODO(Tarea 7): alcance «Favoritas» (photoIds: 'favorites') cuando exista la identificación del visitante. */}
+          {favoriteIds && (
+            <label className={radio}>
+              <input type="radio" name={`${uid}-scope`} checked={scope === 'favorites'} onChange={() => setScope('favorites')} />
+              {tx.favorites(favoriteIds.length)}
+            </label>
+          )}
         </fieldset>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
+          data-download-run={mode}
           onClick={run}
           disabled={busy || !current || chosen.length === 0}
           className="inline-flex min-h-11 items-center border border-text px-4 font-mono text-xs uppercase tracking-widest transition-colors hover:bg-text hover:text-bg disabled:opacity-50"

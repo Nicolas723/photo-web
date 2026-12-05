@@ -2,7 +2,7 @@ import 'server-only'
 import { cookies } from 'next/headers'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseAdminClient } from '../supabase'
-import { ACCESS_TTL_MS, cookieName, verifyAccess } from './cookie'
+import { ACCESS_TTL_MS, cookieName, verifyAccess, verifyVisitor, visitorCookieName } from './cookie'
 import { dummyVerify, verifyPassword } from './password'
 
 export const RATE_LIMIT = { max: 5, windowMs: 15 * 60_000 }
@@ -120,5 +120,16 @@ export async function requireGalleryAccess(
   if (!verifyAccess(value, g, now)) return null
   const { password_hash: _omit, ...gallery } = g
   void _omit
+  // Visitante: solo si su cookie es válida para esta galería Y la fila existe en ella.
+  const visitorId = verifyVisitor(store.get(visitorCookieName(token))?.value, g.id)
+  if (visitorId) {
+    const { data } = await createSupabaseAdminClient()
+      .from('gallery_visitors')
+      .select('id')
+      .eq('id', visitorId)
+      .eq('gallery_id', g.id)
+      .maybeSingle()
+    if (data) return { gallery, visitorId }
+  }
   return { gallery }
 }
