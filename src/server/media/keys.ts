@@ -1,0 +1,30 @@
+import 'server-only'
+
+/** Nombre de archivo seguro para una clave de R2: sin rutas, minúsculas y solo [a-z0-9._-]. */
+export function sanitizeFilename(name: string): string {
+  const base = name.split(/[\\/]/).filter((p) => p && p !== '..' && p !== '.')
+  const last = base.length > 1 && !/\./.test(base.at(-1) ?? '') ? base.slice(-2).join('-') : (base.at(-1) ?? '')
+  const clean = last
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9._-]/g, '')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[-.]+|-+$/g, '')
+  if (!clean) return 'foto'
+  if (clean.length <= 120) return clean
+  const dot = clean.lastIndexOf('.')
+  const ext = dot > 0 && clean.length - dot <= 10 ? clean.slice(dot) : ''
+  return clean.slice(0, 120 - ext.length) + ext
+}
+
+export function originalKey(photoId: string, name: string): string {
+  return `originals/${photoId}/${sanitizeFilename(name)}`
+}
+
+export function publicDerivativeKey(photoId: string, width: number, fmt: 'avif' | 'webp'): string {
+  return `p/${photoId}/${width}.${fmt}`
+}
+
+export function downloadKey(photoId: string, kind: 'full' | 'web'): string {
+  return `d/${photoId}/${kind}.jpg`
+}
