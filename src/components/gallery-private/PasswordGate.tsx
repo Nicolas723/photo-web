@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef } from 'react'
 import type { Locale } from '@/i18n/config'
 
-export type GateState = { error: 'invalid' | 'rate' | 'expired' } | null
+export type GateState = { error: 'invalid' | 'rate' | 'expired' | 'unavailable' } | null
 export type GateAction = (prev: GateState, formData: FormData) => Promise<GateState>
 
 const TEXT = {
@@ -15,6 +15,7 @@ const TEXT = {
     invalid: 'Contraseña incorrecta.',
     rate: 'Demasiados intentos. Espera 15 minutos.',
     expired: 'Esta galería expiró.',
+    unavailable: 'No se pudo comprobar la contraseña. Inténtalo en unos minutos.',
   },
   en: {
     title: 'Private gallery',
@@ -24,10 +25,11 @@ const TEXT = {
     invalid: 'Incorrect password.',
     rate: 'Too many attempts. Wait 15 minutes.',
     expired: 'This gallery has expired.',
+    unavailable: 'The password could not be checked. Please try again in a few minutes.',
   },
 } as const
 
-export function PasswordGate({ action, locale, clientName }: { action: GateAction; locale: Locale; clientName: string }) {
+export function PasswordGate({ action, locale }: { action: GateAction; locale: Locale }) {
   const [state, formAction, pending] = useActionState(action, null)
   const input = useRef<HTMLInputElement>(null)
   const tx = TEXT[locale]
@@ -40,8 +42,7 @@ export function PasswordGate({ action, locale, clientName }: { action: GateActio
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-6 py-16">
       <header className="flex flex-col gap-2">
-        <p className="font-mono text-[0.6875rem] uppercase tracking-widest text-muted">{tx.title}</p>
-        <h1 className="font-display text-3xl">{clientName}</h1>
+        <h1 className="font-display text-3xl">{tx.title}</h1>
       </header>
       <form action={formAction} className="flex flex-col gap-4">
         <label htmlFor="gallery-password" className="font-mono text-[0.6875rem] uppercase tracking-widest text-muted">

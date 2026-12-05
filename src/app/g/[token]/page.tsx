@@ -2,7 +2,6 @@ import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import { ExpiredNotice } from '@/components/gallery-private/ExpiredNotice'
-import { HtmlLang } from '@/components/gallery-private/HtmlLang'
 import { PasswordGate } from '@/components/gallery-private/PasswordGate'
 import { PrivateGallery } from '@/components/gallery-private/PrivateGallery'
 import type { Photo, ViewId } from '@/content/model'
@@ -37,7 +36,6 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
     const { footer } = await getPublishedSource().getSettings()
     return (
       <>
-        <HtmlLang lang={locale} />
         <ExpiredNotice locale={locale} email={footer.email} phone={footer.phone} />
       </>
     )
@@ -47,8 +45,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
   if (!access) {
     return (
       <>
-        <HtmlLang lang={locale} />
-        <PasswordGate action={enterGallery.bind(null, token)} locale={locale} clientName={row.client_name} />
+        <PasswordGate action={enterGallery.bind(null, token)} locale={locale} />
       </>
     )
   }
@@ -60,8 +57,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
   const defaultView = g.defaultView && views.includes(g.defaultView) ? g.defaultView : views[0]
   return (
     <>
-      <HtmlLang lang={locale} />
-      <PrivateGallery clientName={row.client_name} photos={photos} locale={locale} defaultView={defaultView} enabledViews={views} />
+            <PrivateGallery clientName={row.client_name} photos={photos} locale={locale} defaultView={defaultView} enabledViews={views} />
     </>
   )
 }

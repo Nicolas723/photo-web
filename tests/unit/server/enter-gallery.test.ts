@@ -38,11 +38,13 @@ beforeEach(() => {
 
 describe('enterGallery', () => {
   it('acierto: cookie httpOnly en /g/<token>, evento access y redirección', async () => {
-    login.mockResolvedValue({ ok: true, galleryId: 'gid', exp: Date.now() + 1000, passwordHash: 'h' })
+    const exp = Date.now() + 60_000
+    login.mockResolvedValue({ ok: true, galleryId: 'gid', exp, passwordHash: 'h' })
     const { enterGallery } = await import('@/app/g/[token]/actions')
     await expect(enterGallery(TOKEN, null, form('x'))).rejects.toMatchObject({ to: `/g/${TOKEN}` })
     const c = jar.get(`g_${TOKEN}`)
-    expect(c?.opts).toMatchObject({ httpOnly: true, path: `/g/${TOKEN}` })
+    expect(c?.opts).toMatchObject({ httpOnly: true, sameSite: 'lax', path: `/g/${TOKEN}`, secure: process.env.NODE_ENV === 'production' })
+    expect((c?.opts.expires as Date).getTime()).toBe(exp)
     expect(events).toEqual([{ gallery_id: 'gid', kind: 'access' }])
   })
 
@@ -57,6 +59,14 @@ describe('enterGallery', () => {
     const res = await enterGallery(TOKEN, null, form('x'))
     expect(res).toEqual({ error: expected })
     expect(JSON.stringify(res)).not.toContain('passwordHash')
+    expect(jar.size).toBe(0)
+    expect(events).toHaveLength(0)
+  })
+
+  it('si attemptLogin lanza: unavailable, sin cookie ni evento', async () => {
+    login.mockRejectedValue(new Error('db caída'))
+    const { enterGallery } = await import('@/app/g/[token]/actions')
+    expect(await enterGallery(TOKEN, null, form('x'))).toEqual({ error: 'unavailable' })
     expect(jar.size).toBe(0)
     expect(events).toHaveLength(0)
   })
