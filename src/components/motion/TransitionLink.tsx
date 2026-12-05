@@ -17,7 +17,14 @@ export function TransitionLink({ href, onClick, target, ...rest }: Props) {
 
   const handleClick = async (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e)
-    if (e.defaultPrevented || isModified(e) || (target && target !== '_self') || href === pathname) return
+    if (e.defaultPrevented || isModified(e) || (target && target !== '_self')) return
+    if (href === pathname) {
+      // Un clic a la página actual también es "el último": anula cualquier navegación en curso.
+      curtain.beginNavigation()
+      curtain.consumeNavigation()
+      void curtain.reveal()
+      return
+    }
     e.preventDefault()
     const id = curtain.beginNavigation()
     await curtain.cover()

@@ -82,3 +82,16 @@ test('meta descripción por idioma', async ({ page }) => {
   await page.goto('/en')
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Space, light and time.')
 })
+
+test('menú móvil: el panel no hereda el modo de mezcla del encabezado', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/sobre-mi')
+  await page.getByRole('button', { name: /^menú$/i }).click()
+  const blended = await page.getByRole('dialog').evaluate((el) => {
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      if (getComputedStyle(n).mixBlendMode !== 'normal') return true
+    }
+    return false
+  })
+  expect(blended).toBe(false)
+})

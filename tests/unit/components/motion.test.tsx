@@ -72,6 +72,20 @@ describe('TransitionLink', () => {
     expect(push).not.toHaveBeenCalledWith('/trabajo')
   })
 
+  it('si el último clic es a la página actual, se queda en ella', async () => {
+    mockMatchMedia(true)
+    render(
+      <Providers>
+        <TransitionLink href="/trabajo">a</TransitionLink>
+        <TransitionLink href="/">actual</TransitionLink>
+      </Providers>,
+    )
+    fireEvent.click(screen.getByText('a'))
+    fireEvent.click(screen.getByText('actual'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(push).not.toHaveBeenCalled()
+  })
+
   it('la cortina existe y es decorativa', () => {
     mockMatchMedia(false)
     const { container } = render(<Providers>x</Providers>)

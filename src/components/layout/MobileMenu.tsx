@@ -2,6 +2,7 @@
 
 import { TransitionLink as Link } from '@/components/motion/TransitionLink'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { SiteSettings } from '@/content/types'
 import type { Locale } from '@/i18n/config'
 import { localePath, t } from '@/i18n/localize'
@@ -64,7 +65,8 @@ export function MobileMenu({ settings, locale }: { settings: SiteSettings; local
       >
         {ui.menu}
       </button>
-      {open && (
+      {open &&
+        createPortal(
         <div
           ref={panelRef}
           id={panelId}
@@ -97,8 +99,10 @@ export function MobileMenu({ settings, locale }: { settings: SiteSettings; local
           >
             {t(settings.nav.cta, locale)} <span aria-hidden>→</span>
           </Link>
-        </div>
-      )}
+        </div>,
+          // Fuera del <header>: su mix-blend-difference no debe afectar al panel.
+          document.body,
+        )}
     </div>
   )
 }
