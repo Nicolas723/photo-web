@@ -15,8 +15,11 @@ export type UploadValidation =
   | { ok: true; value: { filename: string; contentType: AllowedMime; bytes: number } }
   | { ok: false; error: 'invalid-body' | 'unsupported-type' | 'too-large' | 'empty' }
 
+// Caracteres de control (NUL, saltos de línea, DEL…): Postgres rechaza NUL y rompen cabeceras.
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
+
 const bodySchema = z.object({
-  filename: z.string().min(1).max(255),
+  filename: z.string().min(1).max(255).refine((name) => !CONTROL_CHARS.test(name)),
   contentType: z.string(),
   bytes: z.number().int(),
 })

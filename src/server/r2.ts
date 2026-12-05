@@ -33,6 +33,10 @@ export function r2Client(): S3Client {
         endpoint: `https://${r2.accountId}.r2.cloudflarestorage.com`,
         forcePathStyle: true,
         credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
+        // Recomendado por Cloudflare para R2: sin checksums CRC32 automáticos (la URL firmada
+        // de subida llevaba uno de cuerpo vacío). Solo cuando la operación lo exige.
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
       }),
     }
   }

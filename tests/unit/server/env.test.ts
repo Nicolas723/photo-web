@@ -38,3 +38,13 @@ describe('getServerEnv', () => {
     expect(getServerEnv()?.r2.accountId).toBe('acc')
   })
 })
+
+describe('solo servidor', () => {
+  it.each(['src/server/env.ts', 'src/server/r2.ts', 'src/server/supabase.ts'])(
+    '%s empieza con import server-only',
+    async (file) => {
+      const { readFileSync } = await import('node:fs')
+      expect(readFileSync(file, 'utf8').split(/\r?\n/)[0]).toBe("import 'server-only'")
+    },
+  )
+})

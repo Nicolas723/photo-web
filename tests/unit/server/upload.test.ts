@@ -38,6 +38,10 @@ describe('validateUploadRequest', () => {
     [{ filename: 'a.jpg', contentType: 'image/jpeg', bytes: 0 }, 'empty'],
     [{ filename: 'a.jpg', contentType: 'image/jpeg', bytes: 1.5 }, 'invalid-body'],
     [{ filename: '', contentType: 'image/jpeg', bytes: 10 }, 'invalid-body'],
+    [{ filename: 'a\u0000.jpg', contentType: 'image/jpeg', bytes: 10 }, 'invalid-body'],
+    [{ filename: 'a\nb.jpg', contentType: 'image/jpeg', bytes: 10 }, 'invalid-body'],
+    [{ filename: 'a\u007f.jpg', contentType: 'image/jpeg', bytes: 10 }, 'invalid-body'],
+    [{ filename: 'boda ñandú (1).jpg', contentType: 'image/jpeg', bytes: 10 }, true],
     [{ contentType: 'image/jpeg', bytes: 10 }, 'invalid-body'],
     ['basura', 'invalid-body'],
     [null, 'invalid-body'],
@@ -85,6 +89,14 @@ describe('handlers sin sesión', () => {
     const { POST } = await import('@/app/api/admin/photos/[id]/process/route')
     const res = await POST(new Request('http://x', { method: 'POST' }), { params: Promise.resolve({ id: ID }) })
     expect(res.status).toBe(403)
+  })
+  it('nombre con carácter de control → 400 invalid-body (no 500)', async () => {
+    supa.client = userClient({ user: true, isAdmin: true })
+    const { POST } = await import('@/app/api/admin/uploads/route')
+    const body = JSON.stringify({ filename: 'a\u0000.jpg', contentType: 'image/jpeg', bytes: 10 })
+    const res = await POST(new Request('http://x', { method: 'POST', body }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'invalid-body' })
   })
   it('cuerpo JSON malformado → 400 invalid-body', async () => {
     supa.client = userClient({ user: true, isAdmin: true })
