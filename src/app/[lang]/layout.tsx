@@ -6,6 +6,7 @@ import { SiteHeader } from '@/components/layout/SiteHeader'
 import { CurtainProvider } from '@/components/motion/Curtain'
 import { MotionProvider } from '@/components/motion/MotionProvider'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
+import { ViewCursor } from '@/components/motion/ViewCursor'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
 import { getContentSource } from '@/content/source'
 import { LOCALES, isLocale } from '@/i18n/config'
@@ -43,6 +44,7 @@ export default async function LangLayout({ children, params }: LayoutProps<'/[la
             <SiteHeader settings={settings} locale={lang} />
             {children}
             <SiteFooter settings={settings} locale={lang} />
+            <ViewCursor locale={lang} />
           </CurtainProvider>
         </MotionProvider>
       </body>

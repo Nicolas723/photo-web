@@ -17,3 +17,13 @@ export function mockMatchMedia(initial: boolean) {
     listeners.forEach((cb) => cb({ matches: next }))
   }
 }
+
+/** matchMedia por consulta: { '(pointer: fine)': true, '(prefers-reduced-motion: reduce)': false } */
+export function mockMediaQueries(map: Record<string, boolean>) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: map[query] ?? false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}

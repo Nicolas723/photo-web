@@ -3,6 +3,7 @@
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import { useEffect } from 'react'
+import { ensureGsap } from '@/lib/gsap'
 import { useMotion } from './MotionProvider'
 
 let instance: Lenis | null = null
@@ -28,6 +29,10 @@ export function SmoothScroll() {
   useEffect(() => {
     if (scale <= 0) return
     instance = new Lenis({ autoRaf: true, anchors: true, allowNestedScroll: true, stopInertiaOnNavigate: true })
+    // ScrollTrigger se actualiza con el scroll suave.
+    const { gsap, ScrollTrigger } = ensureGsap()
+    instance.on('scroll', ScrollTrigger.update)
+    gsap.ticker.lagSmoothing(0)
     return () => {
       instance?.destroy()
       instance = null

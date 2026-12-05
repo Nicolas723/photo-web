@@ -96,3 +96,16 @@ body {
     width: 100%;
   }
 }
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Texto en contorno para marquees y titulares. */
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px currentColor;
+  -webkit-text-stroke-color: var(--scene-text);
+}
