@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   DndContext,
   KeyboardSensor,
@@ -14,14 +14,14 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 
 const btn =
-  'inline-flex min-h-11 min-w-11 items-center justify-center border border-line px-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent hover:text-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-inherit'
+  'inline-flex min-h-11 min-w-11 items-center justify-center border border-line px-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent hover:text-accent aria-disabled:opacity-40 aria-disabled:hover:border-line aria-disabled:hover:text-inherit'
 
 type ItemProps = {
   id: string
   index: number
   total: number
   label: string
-  onMove: (to: number) => void
+  onMove: (to: number, kind?: 'up' | 'down') => void
   children: ReactNode
 }
 
@@ -44,10 +44,26 @@ function Item({ id, index, total, label, onMove, children }: ItemProps) {
       </button>
       <div className="min-w-0 flex-1">{children}</div>
       <div className="flex gap-1">
-        <button type="button" className={btn} disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={`Subir ${label}`}>
+        <button
+          type="button"
+          className={btn}
+          data-move="up"
+          data-id={id}
+          aria-disabled={index === 0}
+          onClick={() => index > 0 && onMove(index - 1, 'up')}
+          aria-label={`Subir ${label}`}
+        >
           Subir
         </button>
-        <button type="button" className={btn} disabled={index === total - 1} onClick={() => onMove(index + 1)} aria-label={`Bajar ${label}`}>
+        <button
+          type="button"
+          className={btn}
+          data-move="down"
+          data-id={id}
+          aria-disabled={index === total - 1}
+          onClick={() => index < total - 1 && onMove(index + 1, 'down')}
+          aria-label={`Bajar ${label}`}
+        >
           Bajar
         </button>
       </div>
@@ -72,17 +88,32 @@ export function SortableList<T>({ items, getId, renderItem, onReorder, label, ge
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const ids = items.map(getId)
 
-  function move(from: number, to: number) {
+  const root = useRef<HTMLDivElement>(null)
+  const refocus = useRef<{ id: string; kind: 'up' | 'down' } | null>(null)
+
+  // Tras reordenar, el foco vuelve al mismo botón del mismo elemento (la lista con claves puede soltarlo).
+  useEffect(() => {
+    const target = refocus.current
+    if (!target) return
+    refocus.current = null
+    root.current
+      ?.querySelectorAll<HTMLElement>(`[data-move="${target.kind}"]`)
+      .forEach((b) => b.dataset.id === target.id && b.focus())
+  }, [items])
+
+  function move(from: number, to: number, kind?: 'up' | 'down') {
     if (from === to || to < 0 || to >= ids.length) return
+    if (kind) refocus.current = { id: ids[from], kind }
     onReorder(arrayMove(ids, from, to))
-    setAnnouncement(`Movido a la posición ${to + 1} de ${ids.length}`)
+    const name = getLabel ? getLabel(items[from]) : `elemento ${from + 1}`
+    setAnnouncement(`${name}: movido a la posición ${to + 1} de ${ids.length}`)
   }
   function onDragEnd({ active, over }: DragEndEvent) {
     if (over) move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
   }
 
   return (
-    <>
+    <div ref={root}>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           <ul aria-label={label} className="grid gap-2">
@@ -93,7 +124,7 @@ export function SortableList<T>({ items, getId, renderItem, onReorder, label, ge
                 index={i}
                 total={items.length}
                 label={getLabel ? getLabel(item) : `elemento ${i + 1}`}
-                onMove={(to) => move(i, to)}
+                onMove={(to, kind) => move(i, to, kind)}
               >
                 {renderItem(item, i)}
               </Item>
@@ -104,6 +135,6 @@ export function SortableList<T>({ items, getId, renderItem, onReorder, label, ge
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
-    </>
+    </div>
   )
 }

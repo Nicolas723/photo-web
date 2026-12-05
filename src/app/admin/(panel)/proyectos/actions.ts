@@ -14,9 +14,22 @@ import {
   updateProject,
 } from '@/server/admin/projects'
 
+/** Valores enviados, para repoblar el formulario (React 19 lo reinicia tras cada envío). */
+export type FormValues = Record<string, string | string[]>
+
+function submittedValues(f: FormData): FormValues {
+  const out: FormValues = {}
+  for (const [k, v] of f.entries()) {
+    if (typeof v !== 'string' || k === 'id') continue
+    const prev = out[k]
+    out[k] = prev === undefined ? v : Array.isArray(prev) ? [...prev, v] : [prev, v]
+  }
+  return out
+}
+
 export type SaveProjectState =
-  | { ok: true; id: string }
-  | { ok: false; errors: Record<string, string> }
+  | { ok: true; id: string; values: FormValues }
+  | { ok: false; errors: Record<string, string>; values?: FormValues }
   | null
 
 export type SimpleResult = { ok: true } | { ok: false; error: 'unauthorized' | 'forbidden' | 'no-photos' | 'invalid' | 'failed' }
@@ -32,19 +45,20 @@ export async function saveProject(_prev: SaveProjectState, formData: FormData): 
   if (id && !idSchema.safeParse(id).success) return { ok: false, errors: { form: 'invalid' } }
 
   const parsed = projectInputSchema.safeParse(parseProjectForm(formData))
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) }
+  const values = submittedValues(formData)
+  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error), values }
   const input = parsed.data
 
   if (input.published) {
     // Un proyecto nuevo no tiene fotos todavía: no puede nacer publicado.
     const ready = id ? await countReadyPhotos(auth.db, id) : 0
-    if (ready === 0) return { ok: false, errors: { published: 'no-photos' } }
+    if (ready === 0) return { ok: false, errors: { published: 'no-photos' }, values }
   }
 
   const result = id ? await updateProject(auth.db, id, input) : await createProject(auth.db, input)
-  if (!result.ok) return { ok: false, errors: result.code === 'taken' ? { slug: 'taken' } : { form: 'failed' } }
+  if (!result.ok) return { ok: false, errors: result.code === 'taken' ? { slug: 'taken' } : { form: 'failed' }, values }
   updateTag('content')
-  return { ok: true, id: result.id }
+  return { ok: true, id: result.id, values }
 }
 
 export async function deleteProject(id: string): Promise<SimpleResult> {
@@ -60,7 +74,8 @@ export async function reorderProjects(ids: string[]): Promise<SimpleResult> {
   const auth = await requireAdminAction()
   if (!auth.ok) return { ok: false, error: auth.error }
   if (!z.array(idSchema).max(500).safeParse(ids).success) return { ok: false, error: 'invalid' }
-  if (!(await setProjectOrder(auth.db, ids))) return { ok: false, error: 'failed' }
+  const r = await setProjectOrder(auth.db, ids)
+  if (r !== 'ok') return { ok: false, error: r }
   updateTag('content')
   return { ok: true }
 }

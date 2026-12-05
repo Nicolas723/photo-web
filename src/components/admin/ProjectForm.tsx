@@ -36,9 +36,27 @@ type ViewProps = {
 export function ProjectFormView({ project, state, pending, action }: ViewProps) {
   const form = useRef<HTMLFormElement>(null)
   const errors = state && !state.ok ? state.errors : {}
-  const [category, setCategory] = useState<Category>(project?.category ?? 'eventos')
-  const [credits, setCredits] = useState<Credit[]>(project?.credits ?? [])
-  const [enabled, setEnabled] = useState<ViewId[]>(project?.gallery.enabledViews ?? ['grid'])
+  // Tras enviar, React 19 reinicia el formulario: se repuebla con lo enviado (el wrapper lo remonta).
+  const sent = state?.values
+  const val = (k: string, fallback: string | number | null | undefined): string => {
+    if (!sent) return String(fallback ?? '')
+    const v = sent[k]
+    return typeof v === 'string' ? v : ''
+  }
+  const checked = (k: string, fallback: boolean | undefined) => (sent ? k in sent : fallback)
+  const [category, setCategory] = useState<Category>(() => (val('category', project?.category ?? 'eventos') as Category) || 'eventos')
+  const [credits, setCredits] = useState<Credit[]>(() => {
+    if (!sent) return project?.credits ?? []
+    try {
+      const c: unknown = JSON.parse(val('credits', '[]') || '[]')
+      return Array.isArray(c) ? (c as Credit[]) : []
+    } catch {
+      return []
+    }
+  })
+  const [enabled, setEnabled] = useState<ViewId[]>(() =>
+    sent ? ([] as string[]).concat(sent.enabledViews ?? []) as ViewId[] : (project?.gallery.enabledViews ?? ['grid']),
+  )
 
   // Tras un error, el foco va al primer campo inválido.
   useEffect(() => {
@@ -65,7 +83,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
         </p>
       )}
 
-      <LocalizedField name="title" label="Título" es={project?.title.es} en={project?.title.en} required error={err('title')} />
+      <LocalizedField name="title" label="Título" es={val('title_es', project?.title.es)} en={val('title_en', project?.title.en)} required error={err('title')} />
 
       <div className="grid gap-1">
         <label htmlFor="pf-slug" className={label}>
@@ -74,7 +92,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
         <input
           id="pf-slug"
           name="slug"
-          defaultValue={project?.slug}
+          defaultValue={val('slug', project?.slug)}
           placeholder="Se genera desde el título"
           aria-invalid={slugErr ? true : undefined}
           aria-describedby={slugErr ? 'pf-slug-err' : undefined}
@@ -87,12 +105,12 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
         )}
       </div>
 
-      <LocalizedField name="summary" label="Resumen" es={project?.summary.es} en={project?.summary.en} required error={err('summary')} />
+      <LocalizedField name="summary" label="Resumen" es={val('summary_es', project?.summary.es)} en={val('summary_en', project?.summary.en)} required error={err('summary')} />
       <LocalizedField
         name="description"
         label="Descripción"
-        es={project?.description.es}
-        en={project?.description.en}
+        es={val('description_es', project?.description.es)}
+        en={val('description_en', project?.description.en)}
         multiline
         required
         error={err('description')}
@@ -121,7 +139,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
           <label htmlFor="pf-scene" className={label}>
             Escena
           </label>
-          <select id="pf-scene" name="scene" defaultValue={project?.scene ?? ''} className={field}>
+          <select id="pf-scene" name="scene" defaultValue={val('scene', project?.scene ?? '')} className={field}>
             <option value="">Según la categoría ({DEFAULT_SCENE[category]})</option>
             <option value="grafito">Grafito (oscura)</option>
             <option value="papel">Papel (clara)</option>
@@ -135,7 +153,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
             id="pf-year"
             name="year"
             inputMode="numeric"
-            defaultValue={project?.year ?? new Date().getFullYear()}
+            defaultValue={val('year', project?.year ?? new Date().getFullYear())}
             aria-invalid={yearErr ? true : undefined}
             aria-describedby={yearErr ? 'pf-year-err' : undefined}
             className={field}
@@ -153,7 +171,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
           <label htmlFor="pf-location" className={label}>
             Lugar
           </label>
-          <input id="pf-location" name="location" defaultValue={project?.location} className={field} />
+          <input id="pf-location" name="location" defaultValue={val('location', project?.location)} className={field} />
         </div>
         <div className="grid gap-1">
           <label htmlFor="pf-tags" className={label}>
@@ -162,7 +180,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
           <input
             id="pf-tags"
             name="tags"
-            defaultValue={project?.tags.join(', ')}
+            defaultValue={val('tags', project?.tags.join(', '))}
             aria-invalid={errors.tags ? true : undefined}
             aria-describedby={errors.tags ? 'pf-tags-err' : undefined}
             className={field}
@@ -232,7 +250,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
           <select
             id="pf-default-view"
             name="defaultView"
-            defaultValue={project?.gallery.defaultView ?? 'grid'}
+            defaultValue={val('defaultView', project?.gallery.defaultView ?? 'grid')}
             aria-invalid={viewErr ? true : undefined}
             className={field}
           >
@@ -252,7 +270,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
 
       <div className="flex flex-wrap gap-8">
         <label className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" name="featured" defaultChecked={project?.featured} />
+          <input type="checkbox" name="featured" defaultChecked={checked('featured', project?.featured)} />
           Destacado
         </label>
         <div className="grid">
@@ -260,7 +278,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
             <input
               type="checkbox"
               name="published"
-              defaultChecked={project?.published}
+              defaultChecked={checked('published', project?.published)}
               aria-invalid={errors.published ? true : undefined}
               aria-describedby={errors.published ? 'pf-pub-err' : undefined}
             />
@@ -298,5 +316,12 @@ export function ProjectForm({
   useEffect(() => {
     if (!project && state?.ok) router.replace(`/admin/proyectos/${state.id}`)
   }, [project, state, router])
-  return <ProjectFormView project={project} state={state} pending={pending} action={run} />
+  // Cada respuesta remonta el formulario para que los campos tomen los valores devueltos.
+  const [seen, setSeen] = useState(state)
+  const [version, setVersion] = useState(0)
+  if (state !== seen) {
+    setSeen(state)
+    setVersion((n) => n + 1)
+  }
+  return <ProjectFormView key={version} project={project} state={state} pending={pending} action={run} />
 }

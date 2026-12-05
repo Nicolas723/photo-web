@@ -5,6 +5,7 @@ import { normalizeTags, parseSpanishInt, projectInputSchema, slugify } from '@/s
 const st = {
   auth: { ok: true } as { ok: true } | { ok: false; error: string },
   readyPhotos: 0,
+  projectIds: [] as string[],
   insertError: null as null | { code: string },
   writes: vi.fn(),
 }
@@ -17,11 +18,15 @@ const chain = (result: unknown): Record<string, unknown> => {
   return c
 }
 const db = {
+  rpc: async (fn: string, args: unknown) => {
+    st.writes('rpc', { fn, args })
+    return { error: null }
+  },
   from: (t: string) => ({
     select: () =>
       t === 'project_photos'
         ? chain({ data: Array.from({ length: st.readyPhotos }, () => ({})), error: null })
-        : chain({ data: [], error: null }),
+        : chain({ data: st.projectIds.map((id) => ({ id })), error: null }),
     insert: (v: unknown) => {
       st.writes('insert', v)
       return chain(st.insertError ? { data: null, error: st.insertError } : { data: { id: 'new-id' }, error: null })
@@ -63,6 +68,7 @@ const save = async (f: FormData) => (await (await import('@/app/admin/(panel)/pr
 beforeEach(() => {
   st.auth = { ok: true }
   st.readyPhotos = 0
+  st.projectIds = []
   st.insertError = null
   st.writes.mockClear()
 })
@@ -117,17 +123,22 @@ describe('saveProject', () => {
   })
   it('slug repetido → errors.slug = taken', async () => {
     st.insertError = { code: '23505' }
-    expect(await save(form())).toEqual({ ok: false, errors: { slug: 'taken' } })
+    expect(await save(form())).toMatchObject({ ok: false, errors: { slug: 'taken' } })
   })
   it('crea con etiquetas normalizadas', async () => {
-    expect(await save(form())).toEqual({ ok: true, id: 'new-id' })
+    expect(await save(form())).toMatchObject({ ok: true, id: 'new-id' })
     const row = st.writes.mock.calls[0][1]
     expect(row.tags).toEqual(['casa', 'luz'])
     expect(row.slug).toBe('casa-en-la-ladera')
   })
   it('publicar sin fotos listas → no-photos y sin escritura', async () => {
-    expect(await save(form({ id: ID, published: 'on' }))).toEqual({ ok: false, errors: { published: 'no-photos' } })
+    expect(await save(form({ id: ID, published: 'on' }))).toMatchObject({ ok: false, errors: { published: 'no-photos' } })
     expect(st.writes).not.toHaveBeenCalled()
+  })
+  it('un error devuelve los valores enviados', async () => {
+    st.insertError = { code: '23505' }
+    const r = await save(form())
+    expect(r).toMatchObject({ ok: false, values: { title_es: 'Casa en la Ladera', enabledViews: ['grid', 'masonry'] } })
   })
   it('publicar con fotos listas → ok', async () => {
     st.readyPhotos = 2
@@ -156,10 +167,22 @@ describe('otras acciones', () => {
     expect(await a.deleteProject(ID)).toEqual({ ok: true })
     expect(st.writes.mock.calls.map((c) => c[1])).toEqual(['project_photos', 'projects'])
   })
-  it('reorderProjects: sort_order = índice', async () => {
+  it('reorderProjects: una sola llamada RPC con el orden', async () => {
     const a = await import('@/app/admin/(panel)/proyectos/actions')
-    await a.reorderProjects([ID, '4f0c1c9e-0b5a-4f43-9d3b-1f6a2f1c9a12'])
-    expect(st.writes.mock.calls.map((c) => c[1])).toEqual([{ sort_order: 0 }, { sort_order: 1 }])
+    const B = '4f0c1c9e-0b5a-4f43-9d3b-1f6a2f1c9a12'
+    st.projectIds = [ID, B]
+    expect(await a.reorderProjects([B, ID])).toEqual({ ok: true })
+    expect(st.writes.mock.calls).toEqual([['rpc', { fn: 'reorder_projects', args: { ids: [B, ID] } }]])
+  })
+  it('reorderProjects rechaza duplicados, faltantes y desconocidos', async () => {
+    const a = await import('@/app/admin/(panel)/proyectos/actions')
+    const B = '4f0c1c9e-0b5a-4f43-9d3b-1f6a2f1c9a12'
+    const C = '5f0c1c9e-0b5a-4f43-9d3b-1f6a2f1c9a13'
+    st.projectIds = [ID, B]
+    expect(await a.reorderProjects([ID, ID])).toEqual({ ok: false, error: 'invalid' })
+    expect(await a.reorderProjects([ID])).toEqual({ ok: false, error: 'invalid' })
+    expect(await a.reorderProjects([ID, C])).toEqual({ ok: false, error: 'invalid' })
+    expect(st.writes).not.toHaveBeenCalled()
   })
   it('ids no uuid → rechazado', async () => {
     const a = await import('@/app/admin/(panel)/proyectos/actions')

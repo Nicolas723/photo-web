@@ -200,7 +200,13 @@ export async function deleteProjectRow(db: SupabaseClient, id: string): Promise<
   return !b.error
 }
 
-export async function setProjectOrder(db: SupabaseClient, ids: string[]): Promise<boolean> {
-  const results = await Promise.all(ids.map((id, i) => db.from('projects').update({ sort_order: i }).eq('id', id)))
-  return results.every((r) => !r.error)
+/** Reordena en una sola sentencia (RPC). La lista debe ser exactamente el conjunto de proyectos existentes. */
+export async function setProjectOrder(db: SupabaseClient, ids: string[]): Promise<'ok' | 'invalid' | 'failed'> {
+  if (new Set(ids).size !== ids.length) return 'invalid'
+  const { data, error } = await db.from('projects').select('id')
+  if (error) return 'failed'
+  const existing = new Set((data ?? []).map((r: { id: string }) => r.id))
+  if (existing.size !== ids.length || ids.some((id) => !existing.has(id))) return 'invalid'
+  const r = await db.rpc('reorder_projects', { ids })
+  return r.error ? 'failed' : 'ok'
 }

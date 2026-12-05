@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { ProjectFormView } from '@/components/admin/ProjectForm'
+import { ProjectForm, ProjectFormView } from '@/components/admin/ProjectForm'
 import { ProjectList } from '@/components/admin/ProjectList'
 import { SortableList } from '@/components/admin/SortableList'
 import type { AdminProject } from '@/server/admin/projects'
@@ -48,7 +49,7 @@ it('SortableList: Bajar reordena y anuncia la posición', async () => {
   )
   await userEvent.click(screen.getAllByRole('button', { name: /^Bajar/ })[0])
   expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c'])
-  expect(screen.getByText('Movido a la posición 2 de 3')).toBeInTheDocument()
+  expect(screen.getByText('elemento 1: movido a la posición 2 de 3')).toBeInTheDocument()
 })
 
 const p = (id: string, title: string): AdminProject => ({
@@ -72,4 +73,56 @@ it('ProjectList: guarda el orden y avisa; borrar pide confirmación', async () =
   expect(confirmFn).toHaveBeenCalled()
   expect(onDelete).not.toHaveBeenCalled()
   vi.useRealTimers()
+})
+
+it('un error conserva lo escrito (React reinicia el formulario)', async () => {
+  const action = vi.fn(async (_p: unknown, f: FormData) => ({
+    ok: false as const,
+    errors: { slug: 'taken' },
+    values: {
+      title_es: String(f.get('title_es')),
+      slug: String(f.get('slug')),
+      tags: String(f.get('tags')),
+      enabledViews: ['grid', 'list'],
+      defaultView: 'list',
+      featured: 'on',
+    },
+  }))
+  render(<ProjectForm action={action} />)
+  await userEvent.type(screen.getAllByLabelText(/Título/)[0], 'Mi proyecto')
+  await userEvent.type(screen.getByLabelText(/Dirección/), 'mio')
+  await userEvent.type(screen.getByLabelText(/Etiquetas/), 'a, b')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar proyecto' }))
+  expect(await screen.findByText('Ya existe un proyecto con esa dirección.')).toBeInTheDocument()
+  expect(screen.getAllByLabelText(/Título/)[0]).toHaveValue('Mi proyecto')
+  expect(screen.getByLabelText(/Dirección/)).toHaveValue('mio')
+  expect(screen.getByLabelText(/Etiquetas/)).toHaveValue('a, b')
+  expect(screen.getByLabelText('Destacado')).toBeChecked()
+  expect(screen.getByLabelText('Lista')).toBeChecked()
+  expect(screen.getByLabelText('Publicado')).not.toBeChecked()
+})
+
+it('SortableList: el foco permanece en Bajar del mismo elemento tras mover', async () => {
+  function Host() {
+    const [items, setItems] = useState(['a', 'b', 'c'])
+    return (
+      <SortableList
+        label="Cosas"
+        items={items}
+        getId={(x) => x}
+        getLabel={(x) => `Item ${x}`}
+        renderItem={(x) => <span>{x}</span>}
+        onReorder={(ids) => setItems(ids)}
+      />
+    )
+  }
+  render(<Host />)
+  await userEvent.click(screen.getByRole('button', { name: 'Bajar Item a' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Bajar Item a' }))
+  expect(screen.getByText('Item a: movido a la posición 2 de 3')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Bajar Item a' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Bajar Item a' }))
+  // en el extremo el botón sigue enfocable (aria-disabled) y no mueve nada
+  await userEvent.click(screen.getByRole('button', { name: 'Bajar Item a' }))
+  expect(screen.getByText('Item a: movido a la posición 3 de 3')).toBeInTheDocument()
 })
