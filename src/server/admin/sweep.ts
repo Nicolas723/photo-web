@@ -11,7 +11,7 @@ const SWEEP_BATCH = 100
 
 /**
  * Borra las filas `pending` abandonadas y su original en R2 (las pending no tienen derivados).
- * Primero se borran las filas con guarda de estado (si `processUpload` la reclamó entre medias ya
+ * El RPC borra enlaces y filas con guarda de estado (si `processUpload` la reclamó entre medias ya
  * no es `pending` y no se toca); después, solo los originales de las filas realmente borradas.
  * Si R2 falla se registran las claves: como mucho queda un original huérfano, nunca se pierde la fila.
  * Devuelve cuántas filas borró (hasta 100 por llamada).
@@ -25,13 +25,8 @@ export async function sweepAbandonedUploads(
   now: Date = new Date(),
 ): Promise<number> {
   const cutoff = new Date(now.getTime() - ABANDONED_AFTER_MS).toISOString()
-  const { data, error } = await db
-    .from('photos')
-    .delete()
-    .eq('status', 'pending')
-    .lt('created_at', cutoff)
-    .select('id, original_key')
-    .limit(SWEEP_BATCH)
+  // Una sola transacción en la base: quita enlaces (gallery_photos tiene `on delete restrict`) y filas.
+  const { data, error } = await db.rpc('sweep_abandoned_uploads', { cutoff, max_rows: SWEEP_BATCH })
   if (error) throw new Error(`No se pudieron borrar las subidas abandonadas: ${error.message}`)
   const rows = (data ?? []) as { id: string; original_key: string }[]
   if (rows.length === 0) return 0
@@ -40,7 +35,7 @@ export async function sweepAbandonedUploads(
   try {
     await storage.delete('private', keys)
   } catch (e) {
-    console.error(`[sweep] originales huérfanos en R2: ${keys.join(', ')}`, e instanceof Error ? e.message : e)
+    console.error(`[sweep] originales huérfanos en R2: ${keys.join(', ')} (fotos ${rows.map((r) => r.id).join(', ')})`, e instanceof Error ? e.message : e)
   }
   return rows.length
 }

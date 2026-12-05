@@ -77,3 +77,36 @@ describe.skipIf(!integrationEnv())('Fase 5: esquema de galerías', () => {
     }
   })
 })
+
+describe.skipIf(!integrationEnv())('Fase 5: barrido de subidas abandonadas', () => {
+  it('una pending vieja enlazada a una galería se borra junto a su enlace', async () => {
+    const { admin } = integrationEnv()!
+    const { sweepAbandonedUploads } = await import('@/server/admin/sweep')
+    const { memoryStorage } = await import('@/server/media/storage')
+    const old = new Date(Date.now() - 2 * 3600_000).toISOString()
+    const photo = await admin
+      .from('photos')
+      .insert({ ...photoRow(`test-${randomUUID()}`, 'pending'), kind: 'gallery', created_at: old })
+      .select('id')
+      .single()
+    expect(photo.error).toBeNull()
+    const g = await admin
+      .from('galleries')
+      .insert({ token: fakeToken(), client_name: 'Test', password_hash: 'x', gallery: { defaultView: 'grid', enabledViews: ['grid'] } })
+      .select('id')
+      .single()
+    try {
+      const link = await admin.from('gallery_photos').insert({ gallery_id: g.data!.id, photo_id: photo.data!.id, position: 0 })
+      expect(link.error).toBeNull()
+      await sweepAbandonedUploads(admin, memoryStorage())
+      const rows = await admin.from('photos').select('id').eq('id', photo.data!.id)
+      expect(rows.data).toHaveLength(0)
+      const links = await admin.from('gallery_photos').select('photo_id').eq('photo_id', photo.data!.id)
+      expect(links.data).toHaveLength(0)
+    } finally {
+      if (g.data) await admin.from('galleries').delete().eq('id', g.data.id)
+      await admin.from('gallery_photos').delete().eq('photo_id', photo.data!.id)
+      await admin.from('photos').delete().eq('id', photo.data!.id)
+    }
+  })
+})
