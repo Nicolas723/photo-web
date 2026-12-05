@@ -5,9 +5,9 @@ import { parseHomeSections, type AboutPage, type ContactPage, type Exif, type Ho
 import { seedSettings } from '@/content/seed'
 import { seedAboutPage, seedContactPage } from '@/content/seed-pages'
 import type { SiteSettings } from '@/content/types'
-import type { PhotoRow, ProjectRow, PublicSettingsRow } from '@/server/db/types'
+import type { PublicPhotoRow, ProjectRow, PublicSettingsRow } from '@/server/db/types'
 
-export function toPhoto(row: PhotoRow, alt: LocalizedText, mediaBaseUrl: string): Photo {
+export function toPhoto(row: PublicPhotoRow, alt: LocalizedText, mediaBaseUrl: string): Photo {
   return {
     id: row.id,
     alt,
@@ -19,7 +19,7 @@ export function toPhoto(row: PhotoRow, alt: LocalizedText, mediaBaseUrl: string)
   }
 }
 
-export type ProjectPhotoInput = { photo: PhotoRow; alt: LocalizedText; position: number }
+export type ProjectPhotoInput = { photo: PublicPhotoRow; alt: LocalizedText; position: number }
 
 const FALLBACK_GALLERY = { defaultView: 'grid', enabledViews: ['grid'], slideshow: false, gridColumns: 3 } as const
 
@@ -102,7 +102,7 @@ export function toSettings(row: PublicSettingsRow): SiteSettings {
  * About del modo backend. Los textos que faltan vienen de la semilla, pero el retrato no: el de la
  * semilla apunta a /samples/…, que no se despliega. Sin retrato resoluble, la página va sin retrato.
  */
-export function toAbout(raw: unknown, photos: Map<string, PhotoRow> = new Map(), mediaBaseUrl = ''): AboutPage {
+export function toAbout(raw: unknown, photos: Map<string, PublicPhotoRow> = new Map(), mediaBaseUrl = ''): AboutPage {
   const { scene: seedScene, title, intro, body, facts } = seedAboutPage
   const seedTexts = { scene: seedScene, title, intro, body, facts }
   const about = withDefaults<Omit<AboutPage, 'portrait'>>(
@@ -159,7 +159,7 @@ export function storedPhotoIds(home: unknown, about?: unknown): string[] {
  * Sustituye cada referencia por su foto lista y valida las secciones. Se omiten las referencias con
  * id desconocido o sin alt en español; si una sección se queda sin su foto obligatoria, `parseHomeSections` la descarta.
  */
-export function resolveHomePhotos(home: unknown, photos: Map<string, PhotoRow>, mediaBaseUrl: string): HomeSection[] {
+export function resolveHomePhotos(home: unknown, photos: Map<string, PublicPhotoRow>, mediaBaseUrl: string): HomeSection[] {
   if (!Array.isArray(home)) return []
   const one = (value: unknown): Photo | undefined => {
     const r = photoRefSchema.safeParse(value)

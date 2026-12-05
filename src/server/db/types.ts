@@ -25,6 +25,12 @@ export interface PhotoRow {
   processing_started_at: string | null
 }
 
+/** Columnas de `photos` que anon y authenticated pueden leer (permisos por columna). */
+export type PublicPhotoRow = Pick<
+  PhotoRow,
+  'id' | 'width' | 'height' | 'blur_data_url' | 'exif' | 'status' | 'created_at'
+>
+
 export interface ProjectRow {
   id: string
   slug: string

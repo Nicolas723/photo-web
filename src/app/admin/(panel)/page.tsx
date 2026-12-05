@@ -5,6 +5,8 @@ import { UsageMeter } from '@/components/admin/UsageMeter'
 import { hasBackend } from '@/server/env'
 import { getUsage } from '@/server/media/usage'
 import { getAdminDb } from '@/server/admin/dal'
+import { sweepAbandonedUploads } from '@/server/admin/sweep'
+import { r2Storage } from '@/server/media/storage'
 import { updateUsageLimits } from '@/server/admin/usage-actions'
 
 const GB = 1024 ** 3
@@ -13,6 +15,11 @@ async function Usage() {
   await connection()
   if (!hasBackend()) return <p className="font-mono text-sm text-muted">Sin backend: no hay datos de uso.</p>
   const { db } = await getAdminDb() // verifica admin aquí: el layout no protege este segmento
+  try {
+    await sweepAbandonedUploads(db, r2Storage) // limpia subidas abandonadas antes de medir el uso
+  } catch (e) {
+    console.error('[admin] limpieza de subidas abandonadas falló', e instanceof Error ? e.message : e)
+  }
   let usage
   try {
     usage = await getUsage(db)

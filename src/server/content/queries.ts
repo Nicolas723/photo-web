@@ -3,12 +3,15 @@ import type { AboutPage, ContactPage, HomeSection, Project } from '@/content/mod
 import type { SiteSettings } from '@/content/types'
 import type { ThemeTokens } from '@/theme/types'
 import { resolveTheme } from '@/theme/resolve'
-import type { PhotoRow, ProjectPhotoRow, ProjectRow, PublicSettingsRow } from '@/server/db/types'
+import type { ProjectPhotoRow, PublicPhotoRow, ProjectRow, PublicSettingsRow } from '@/server/db/types'
 import { resolveHomePhotos, storedPhotoIds, toAbout, toContact, toProject, toSettings, type ProjectPhotoInput } from './mappers'
+
+// Columnas de `photos` legibles por el cliente público (permisos por columna en la base).
+const PUBLIC_PHOTO_COLUMNS = 'id, width, height, blur_data_url, exif, status, created_at'
 
 // Lecturas sin caché: reciben el cliente y la base de medios. Las envuelve supabase-source.ts con 'use cache'.
 
-type LinkWithPhoto = ProjectPhotoRow & { photo: PhotoRow | null }
+type LinkWithPhoto = ProjectPhotoRow & { photo: PublicPhotoRow | null }
 
 const EMPTY_SETTINGS: PublicSettingsRow = { settings: {}, theme: {}, home: [], about: {}, contact: {} }
 
@@ -27,12 +30,12 @@ export async function fetchSettings(db: SupabaseClient): Promise<SiteSettings> {
 }
 
 /** Una sola consulta `photos in (...)` con fotos listas. */
-async function readReadyPhotos(db: SupabaseClient, ids: string[]): Promise<Map<string, PhotoRow>> {
-  const photos = new Map<string, PhotoRow>()
+async function readReadyPhotos(db: SupabaseClient, ids: string[]): Promise<Map<string, PublicPhotoRow>> {
+  const photos = new Map<string, PublicPhotoRow>()
   if (ids.length === 0) return photos
-  const { data, error } = await db.from('photos').select('*').in('id', ids).eq('status', 'ready')
+  const { data, error } = await db.from('photos').select(PUBLIC_PHOTO_COLUMNS).in('id', ids).eq('status', 'ready')
   if (error) throw new Error(`No se pudieron leer las fotos: ${error.message}`)
-  for (const row of (data ?? []) as PhotoRow[]) photos.set(row.id, row)
+  for (const row of (data ?? []) as unknown as PublicPhotoRow[]) photos.set(row.id, row)
   return photos
 }
 
@@ -62,7 +65,7 @@ async function loadProjects(db: SupabaseClient, mediaBaseUrl: string, slug?: str
 
   const { data: links, error: linksError } = await db
     .from('project_photos')
-    .select('project_id, photo_id, position, alt, photo:photos(*)')
+    .select(`project_id, photo_id, position, alt, photo:photos(${PUBLIC_PHOTO_COLUMNS})`)
     .in('project_id', rows.map((r) => r.id))
   if (linksError) throw new Error(`No se pudieron leer las fotos de los proyectos: ${linksError.message}`)
 

@@ -68,8 +68,9 @@ describe.skipIf(!integrationEnv())('RLS', () => {
           { project_id: pid(`${slug}-draft`), photo_id: id(keys[2]), position: 0, alt: { es: 'c' } },
         ])
         .throwOnError()
-      const { data } = await anon.from('photos').select('original_key').in('original_key', keys)
-      expect(data?.map((r) => r.original_key)).toEqual([keys[0]])
+      // anon solo puede leer columnas públicas (no original_key): se compara por id.
+      const { data } = await anon.from('photos').select('id').in('id', keys.map(id))
+      expect(data?.map((r) => r.id)).toEqual([id(keys[0])])
       const { data: links } = await anon
         .from('project_photos')
         .select('project_id')
@@ -107,9 +108,9 @@ describe.skipIf(!integrationEnv())('RLS', () => {
       const aboutDraft = { portrait: { photoId: id(keys[2]), alt: { es: 'Borrador' } } }
       await admin.from('site_settings').update({ about, home, about_draft: aboutDraft }).eq('id', 1).throwOnError()
 
-      const { data, error } = await anon.from('photos').select('original_key').in('original_key', keys)
+      const { data, error } = await anon.from('photos').select('id').in('id', keys.map(id))
       expect(error).toBeNull()
-      expect(new Set(data?.map((r) => r.original_key))).toEqual(new Set([keys[0], keys[1]]))
+      expect(new Set(data?.map((r) => r.id))).toEqual(new Set([id(keys[0]), id(keys[1])]))
     } finally {
       await admin
         .from('site_settings')

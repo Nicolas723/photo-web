@@ -97,7 +97,7 @@ describe('processPhoto', () => {
   it('los errores de storage.put se propagan sin cambios', async () => {
     const boom = new Error('fallo de R2')
     const base = memoryStorage()
-    const s: MediaStorage = { get: base.get, put: async (b, k, body, c) => {
+    const s: MediaStorage = { get: base.get, delete: base.delete, put: async (b, k, body, c) => {
       if (b === 'public') throw boom
       return base.put(b, k, body, c)
     } }
