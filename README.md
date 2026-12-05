@@ -79,12 +79,18 @@ Hazlo en este orden:
    ```
 
    Al publicar el sitio, añade ahí también el origen de producción (por ejemplo `https://tu-dominio.com`).
-4. **Crear el usuario** en Supabase → Authentication → Users → Add user, y luego **`npm run admin:create -- <correo>`**.
+4. **Crear el usuario** en Supabase → Authentication → Users → Add user, y luego **`npm run admin:create -- <correo>`**. Deja **desactivados los registros**: Authentication → Sign In / Providers → "Allow new users to sign up" apagado. Las cuentas de administrador se crean solo a mano.
 5. **`npm run seed:import`**: sube los 6 proyectos de muestra (39 fotos) a Supabase y R2.
 
 > **Advertencia: `seed:import` pisa las ediciones.** Importa los proyectos por `slug` (si existen los sobrescribe), reemplaza por completo los ajustes del sitio (`site_settings`) y, en cada proyecto de muestra, borra y vuelve a crear todas sus filas de fotos: se pierden también la lista de fotos del proyecto, su orden y los textos alternativos y pies de cada foto. Ejecútalo solo en el primer arranque; si lo repites después de que el fotógrafo haya editado contenido, esos cambios se pierden.
 
 Inicia sesión en `http://localhost:3000/admin/login`.
+
+Más cosas que conviene saber:
+
+- **`npm run media:cache-headers`**: añade a las fotos públicas ya subidas la cabecera de caché larga (`Cache-Control: public, max-age=31536000, immutable`). Las fotos nuevas ya se suben con ella; el script solo hace falta para fotos subidas antes de este cambio. Se puede repetir sin riesgo: salta las que ya la tienen.
+- **La URL `r2.dev` es solo para desarrollo.** Es la dirección de prueba de Cloudflare: tiene límite de peticiones, no pasa por la CDN y no sirve para producción. En la Fase 6 se conecta un dominio propio.
+- **Las ediciones hechas directamente en Supabase tardan hasta cerca de una hora en verse** en el sitio, por la caché de contenido. Desde la Fase 4, el botón "Publicar" del panel la refresca al instante.
 
 ## Límites de uso de R2
 
