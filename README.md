@@ -60,8 +60,8 @@ Copia `.env.example` a `.env.local` (no se sube a git) y rellena cada valor. Sin
 | `R2_ACCOUNT_ID` | Identificador de la cuenta de Cloudflare | Cloudflare → R2 → Overview |
 | `R2_ACCESS_KEY_ID` | Usuario del token de R2 | Al crear el Account API token |
 | `R2_SECRET_ACCESS_KEY` | Contraseña del token de R2 (se muestra una sola vez) | Al crear el Account API token |
-| `R2_PUBLIC_BUCKET` | Nombre del bucket público | `corte-media-public` |
-| `R2_PRIVATE_BUCKET` | Nombre del bucket privado | `corte-media-private` |
+| `R2_PUBLIC_BUCKET` | Nombre del bucket público | El que creaste en R2 para las fotos públicas |
+| `R2_PRIVATE_BUCKET` | Nombre del bucket privado | El que creaste en R2 para originales y galerías privadas |
 | `NEXT_PUBLIC_MEDIA_BASE_URL` | URL pública de las fotos | Cloudflare → bucket público → Settings → Public Development URL (`https://pub-….r2.dev`) |
 | `SITE_URL` | Dirección pública del sitio, sin barra final (canonical, hreflang, sitemap, robots) | `http://localhost:3000` en local; en producción, la dirección del sitio |
 
