@@ -116,23 +116,30 @@ describe('toSettings / toAbout / toContact con respaldo de la semilla', () => {
     expect(toSettings(settingsRow({ settings: { nav } })).nav).toEqual(nav)
   })
 
-  it('about {} → about de la semilla', () => {
+  it('about {} → textos de la semilla, sin retrato (el de la semilla no existe en producción)', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(toAbout({})).toEqual(seedAboutPage)
+    const seedTexts = { ...seedAboutPage }
+    delete seedTexts.portrait
+    const a = toAbout({})
+    expect(a).toEqual(seedTexts)
+    expect('portrait' in a).toBe(false)
   })
 
   it('el retrato se resuelve por id con base de medios y alt', () => {
     const a = toAbout({ portrait: { photoId: 'a', alt: { es: 'Yo' } } }, new Map([['a', photoRow({ id: 'a' })]]), 'https://m')
-    expect(a.portrait.base).toBe('https://m/p/a')
-    expect(a.portrait.alt).toEqual({ es: 'Yo' })
+    expect(a.portrait?.base).toBe('https://m/p/a')
+    expect(a.portrait?.alt).toEqual({ es: 'Yo' })
   })
 
-  it('retrato desconocido o sin alt es → retrato de la semilla con aviso', () => {
+  it('retrato desconocido o sin alt es → sin retrato, con aviso que solo nombra el campo', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const photos = new Map([['a', photoRow({ id: 'a' })]])
-    expect(toAbout({ portrait: { photoId: 'zzz', alt: { es: 'x' } } }, photos, 'https://m').portrait).toEqual(seedAboutPage.portrait)
-    expect(toAbout({ portrait: { photoId: 'a', alt: { es: ' ' } } }, photos, 'https://m').portrait).toEqual(seedAboutPage.portrait)
-    expect(warn.mock.calls.some((c) => String(c[0]).includes('about.portrait'))).toBe(true)
+    expect(toAbout({ portrait: { photoId: 'zzz', alt: { es: 'x' } } }, photos, 'https://m').portrait).toBeUndefined()
+    expect(toAbout({ portrait: { photoId: 'a', alt: { es: ' ' } } }, photos, 'https://m').portrait).toBeUndefined()
+    const messages = warn.mock.calls.map((c) => String(c[0]))
+    expect(messages.some((m) => m.includes('about.portrait'))).toBe(true)
+    expect(messages.some((m) => m.includes('zzz'))).toBe(false)
+    expect(messages.filter((m) => m.includes('about.portrait')).some((m) => m.includes('semilla'))).toBe(false)
   })
 
   it('about válido de la base gana (campos que faltan vienen de la semilla)', () => {
@@ -141,7 +148,7 @@ describe('toSettings / toAbout / toContact con respaldo de la semilla', () => {
     expect(a.title).toEqual({ es: 'Yo' })
     expect(a.scene).toBe('grafito')
     expect(a.intro).toEqual(seedAboutPage.intro)
-    expect(a.portrait).toEqual(seedAboutPage.portrait)
+    expect(a.portrait).toBeUndefined()
   })
 
   it('contact {} → semilla; válido gana', () => {

@@ -19,7 +19,7 @@ export function sampleIdOf(seedPhotoId: string): string {
 }
 
 function photosOf(seed: SeedInput): Photo[] {
-  const list: Photo[] = [seed.about.portrait]
+  const list: Photo[] = seed.about.portrait ? [seed.about.portrait] : []
   for (const p of seed.projects) list.push(p.cover, ...p.photos)
   for (const s of seed.home) {
     if (s.type === 'hero') list.push(...s.photos, ...(s.video ? [s.video.poster] : []))
@@ -92,7 +92,7 @@ export function buildSeedRows(seed: SeedInput, photoIdBySample: ReadonlyMap<stri
       settings: seed.settings,
       // El tema por defecto es el de la semilla: se deja el valor de la tabla ('{}').
       home,
-      about: { ...aboutRest, portrait: ref(portrait) },
+      about: portrait ? { ...aboutRest, portrait: ref(portrait) } : aboutRest,
       contact: seed.contact,
     },
   }

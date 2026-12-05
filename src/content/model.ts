@@ -130,7 +130,8 @@ export type AboutPage = {
   title: LocalizedText
   intro: LocalizedText
   body: LocalizedText[]
-  portrait: Photo
+  /** Opcional: en modo backend puede no haber retrato publicado. */
+  portrait?: Photo
   facts: { label: LocalizedText; value: LocalizedText }[]
 }
 

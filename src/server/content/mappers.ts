@@ -98,20 +98,26 @@ export function toSettings(row: PublicSettingsRow): SiteSettings {
   )
 }
 
+/**
+ * About del modo backend. Los textos que faltan vienen de la semilla, pero el retrato no: el de la
+ * semilla apunta a /samples/…, que no se despliega. Sin retrato resoluble, la página va sin retrato.
+ */
 export function toAbout(raw: unknown, photos: Map<string, PhotoRow> = new Map(), mediaBaseUrl = ''): AboutPage {
+  const { scene: seedScene, title, intro, body, facts } = seedAboutPage
+  const seedTexts = { scene: seedScene, title, intro, body, facts }
   const about = withDefaults<Omit<AboutPage, 'portrait'>>(
     'about',
     raw,
     { scene, title: lt, intro: lt, body: z.array(lt), facts: z.array(z.object({ label: lt, value: lt })) } as never,
-    seedAboutPage,
+    seedTexts,
   )
   const ref = photoRefSchema.safeParse(isRaw(raw) ? raw.portrait : undefined)
   const row = ref.success ? photos.get(ref.data.photoId) : undefined
   if (ref.success && row && ref.data.alt.es.trim()) {
     return { ...about, portrait: toPhoto(row, ref.data.alt, mediaBaseUrl) }
   }
-  console.warn('[contenido] about.portrait ausente o inválido en la base: se usa el valor de la semilla')
-  return { ...about, portrait: seedAboutPage.portrait }
+  console.warn('[contenido] about.portrait ausente o inválido en la base: la página se muestra sin retrato')
+  return about
 }
 
 export function toContact(raw: unknown): ContactPage {

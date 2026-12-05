@@ -7,6 +7,7 @@ import { Picture } from '@/components/photo/Picture'
 import { Scene } from '@/components/theme/Scene'
 
 export function AboutView({ page, locale }: { page: AboutPage; locale: Locale }) {
+  const { portrait } = page
   return (
     <Scene name={page.scene} className="pb-24 pt-36">
       <div className="container-site">
@@ -14,12 +15,15 @@ export function AboutView({ page, locale }: { page: AboutPage; locale: Locale })
         <h1 tabIndex={-1} className="display mt-4 text-[clamp(4rem,15vw,13rem)] outline-none">
           {t(page.title, locale)}
         </h1>
-        <div className="mt-16 grid gap-12 md:grid-cols-[2fr_3fr] md:gap-20">
-          <Reveal kind="wipe" className="overflow-hidden">
-            <Parallax strength={0.1}>
-              <Picture photo={page.portrait} locale={locale} priority keepRatio={false} className="aspect-[4/5] w-full" sizes="(min-width: 768px) 40vw, 100vw" />
-            </Parallax>
-          </Reveal>
+        {/* Sin retrato: una sola columna de lectura cómoda en lugar de un hueco a la izquierda. */}
+        <div data-about-grid className={portrait ? 'mt-16 grid gap-12 md:grid-cols-[2fr_3fr] md:gap-20' : 'mt-16 grid max-w-4xl gap-12'}>
+          {portrait && (
+            <Reveal kind="wipe" className="overflow-hidden">
+              <Parallax strength={0.1}>
+                <Picture photo={portrait} locale={locale} priority keepRatio={false} className="aspect-[4/5] w-full" sizes="(min-width: 768px) 40vw, 100vw" />
+              </Parallax>
+            </Reveal>
+          )}
           <div className="flex flex-col gap-8">
             <Reveal kind="fade">
               <p className="text-[clamp(1.75rem,3.6vw,3.25rem)] font-semibold leading-[1.08] tracking-[-0.03em]">{t(page.intro, locale)}</p>
