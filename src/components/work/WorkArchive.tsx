@@ -80,7 +80,7 @@ export function WorkArchive({ projects, locale }: { projects: Project[]; locale:
         <ul ref={grid} className="grid gap-x-[calc(var(--space-unit)*1.5)] gap-y-[calc(var(--space-unit)*3)] sm:grid-cols-2 lg:grid-cols-3">
           {list.map((p, i) => (
             <li key={p.id}>
-              <ProjectCard project={p} locale={locale} priority={i < 3} />
+              <ProjectCard project={p} locale={locale} priority={i < 3} headingLevel="h2" />
             </li>
           ))}
         </ul>

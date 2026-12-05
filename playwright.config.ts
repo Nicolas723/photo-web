@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  workers: 2,
   use: { baseURL: 'http://localhost:3100' },
   webServer: {
     command: 'npm run build && npm run start -- -p 3100',

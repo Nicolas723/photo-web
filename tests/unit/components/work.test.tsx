@@ -49,3 +49,8 @@ it('cambiar de categoría limpia la etiqueta', async () => {
   await userEvent.click(within(screen.getByRole('group', { name: /categoría/i })).getByRole('button', { name: /eventos/i }))
   expect(window.location.search).toBe('?categoria=eventos')
 })
+
+it('títulos de proyecto como h2 bajo el h1 de la página', () => {
+  render(<WorkArchive projects={projects} locale="es" />)
+  expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(6)
+})

@@ -4,10 +4,10 @@ import { localePath, t } from '@/i18n/localize'
 import { TransitionLink } from '@/components/motion/TransitionLink'
 import { Picture } from '@/components/photo/Picture'
 
-type Props = { project: Project; locale: Locale; variant?: 'strip' | 'grid'; priority?: boolean; sizes?: string }
+type Props = { project: Project; locale: Locale; variant?: 'strip' | 'grid'; priority?: boolean; sizes?: string; headingLevel?: 'h2' | 'h3' }
 
 /** Tarjeta de proyecto: portada + ficha técnica tipo créditos. */
-export function ProjectCard({ project, locale, variant = 'grid', priority, sizes }: Props) {
+export function ProjectCard({ project, locale, variant = 'grid', priority, sizes, headingLevel: Heading = 'h3' }: Props) {
   const title = t(project.title, locale)
   return (
     <TransitionLink href={localePath(`/trabajo/${project.slug}`, locale)} className="group block" data-cursor="view" data-flip-id={`card-${project.id}`}>
@@ -23,7 +23,7 @@ export function ProjectCard({ project, locale, variant = 'grid', priority, sizes
       <p className="mt-3 font-mono text-[0.6875rem] tracking-widest text-muted">
         {CATEGORY_CODE[project.category]} / {project.year} / {project.location.toUpperCase()}
       </p>
-      <h3 className="mt-1 text-lg font-semibold tracking-tight transition-colors group-hover:text-accent">{title}</h3>
+      <Heading className="mt-1 text-lg font-semibold tracking-tight transition-colors group-hover:text-accent">{title}</Heading>
     </TransitionLink>
   )
 }

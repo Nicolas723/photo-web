@@ -4,7 +4,7 @@ Portafolio público y galerías privadas para un fotógrafo de eventos, arquitec
 Diseño: [`docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md`](docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md) ·
 Hoja de ruta: [`docs/superpowers/plans/2026-12-04-hoja-de-ruta.md`](docs/superpowers/plans/2026-12-04-hoja-de-ruta.md)
 
-> Estado: **Fase 1 (fundación)**. El contenido sale de una fuente local de muestra; aún no hay base de datos, panel ni galerías privadas.
+> Estado: **Fase 2 (sitio público)**. Inicio, Trabajo, Proyecto, Sobre mí y Contacto funcionan con contenido de muestra; aún no hay base de datos, panel ni galerías privadas.
 
 ## Requisitos
 
@@ -15,6 +15,7 @@ Hoja de ruta: [`docs/superpowers/plans/2026-12-04-hoja-de-ruta.md`](docs/superpo
 
 ```bash
 npm install
+npm run samples                   # descarga y procesa 40 fotos de muestra (public/samples, fuera de git)
 npx playwright install chromium   # solo para las pruebas end-to-end
 npm run dev                       # http://localhost:3000
 ```
@@ -30,6 +31,7 @@ El repositorio incluye `.npmrc` con `legacy-peer-deps=true` porque `eslint-confi
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript sin emitir |
 | `npm test` | Pruebas unitarias (Vitest) |
+| `npm run samples` | Descarga fotos de muestra y genera sus derivados AVIF/WebP + blur |
 | `npm run test:e2e` | Pruebas en navegador (Playwright; construye y levanta el sitio en el puerto 3100) |
 
 ## Variables de entorno
@@ -51,3 +53,18 @@ Desde la Fase 4 todo esto se edita en el panel con vista previa en vivo.
 ## Idiomas
 
 Español en `/`, inglés en `/en/...`. Si un texto no tiene versión en inglés, se muestra en español. Los idiomas activos se configuran en `src/content/seed.ts` (`ENABLED_LOCALES`); si el inglés está apagado, `/en/...` redirige a la página en español.
+
+## Contenido de muestra
+
+Mientras no exista la base de datos (Fase 3), todo el contenido sale de :
+
+- : los 6 proyectos (categoría, escena, textos es/en, ficha técnica, vista de galería por defecto y vistas habilitadas).
+- : secciones del inicio (en orden), Sobre mí y Contacto.
+- : ajustes generales (nombre, menú, pie, redes, idiomas activos).
+- : generado por .
+
+Los títulos aceptan saltos de línea () para controlar cómo se parten en las animaciones por líneas.
+
+## Galerías
+
+Cada proyecto elige su vista por defecto y cuáles puede usar el visitante:  (cuadrícula),  (collage),  (filas),  (lista con EXIF),  y  (tira). El lightbox (zoom, teclado, gestos) está siempre disponible y la presentación a pantalla completa se habilita por proyecto. La vista activa queda en la URL ().

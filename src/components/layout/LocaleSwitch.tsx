@@ -32,7 +32,7 @@ export function LocaleSwitch({ locale, enabledLocales }: { locale: Locale; enabl
           href={l === DEFAULT_LOCALE ? base : localePath(base, l)}
           hrefLang={l}
           lang={l}
-          aria-label={LABEL[l].long}
+          aria-label={`${LABEL[l].short} · ${LABEL[l].long}`}
           className="inline-flex min-h-11 min-w-11 items-center justify-center opacity-60 transition-opacity hover:opacity-100"
         >
           {LABEL[l].short}

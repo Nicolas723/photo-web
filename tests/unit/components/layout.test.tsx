@@ -88,3 +88,11 @@ describe('LocaleSwitch con ruta interna reescrita', () => {
     expect(screen.getByRole('link', { name: /english/i })).toHaveAttribute('href', '/en/trabajo')
   })
 })
+
+describe('LocaleSwitch nombre accesible', () => {
+  it('contiene el texto visible', () => {
+    render(<LocaleSwitch locale="es" enabledLocales={['es', 'en']} />)
+    const link = screen.getByRole('link', { name: /english/i })
+    expect(link.getAttribute('aria-label') ?? link.textContent).toMatch(/^EN\b/)
+  })
+})
