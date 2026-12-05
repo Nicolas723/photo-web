@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // La fuente de la marca de agua se lee con fs en tiempo de ejecución: hay que incluirla en la traza.
+  outputFileTracingIncludes: {
+    '/api/admin/photos/[id]/process': ['./src/server/media/fonts/**'],
+    '/api/admin/galleries/[id]/previews': ['./src/server/media/fonts/**'],
+  },
   experimental: {
     globalNotFound: true,
   },

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { PhotoRow } from '../db/types'
 import { originalKey } from './keys'
 import { MediaProcessingError, processPhoto } from './process'
-import { parseWatermark, type Watermark } from './watermark'
+import { InvalidWatermarkError, parseWatermark, type Watermark } from './watermark'
 import type { MediaStorage } from './storage'
 import { checkUploadAllowed, getUsage, recordWriteOps, type UsageSnapshot } from './usage'
 
@@ -76,7 +76,9 @@ export type RequestUploadResult =
  * Con `galleryId` la foto es de galería: se comprueba el tope de fotos (contando también las pendientes)
  * y se enlaza al final de la galería al crear la fila.
  * Carrera aceptada: dos subidas simultáneas pueden pasar la comprobación a la vez;
- * el límite de 9 GB deja 1 GB de margen bajo los 10 GB gratuitos.
+ * el límite de 9 GB deja 1 GB de margen bajo los 10 GB gratuitos. Lo mismo vale para el tope de fotos
+ * de la galería y la posición (max+1): una presignación concurrente podría pasar el tope o duplicar una
+ * posición. La regla es presignar en serie (la cola del panel sube de una en una), así que no se bloquea.
  */
 export async function requestUpload(
   db: SupabaseClient,
@@ -220,6 +222,11 @@ export async function processUpload(
       console.error(`[upload] photo=${photoId} ${err.name}: ${err.reason}`)
       await fail(err.message)
       return { status: 422, error: err.reason }
+    }
+    if (err instanceof InvalidWatermarkError) {
+      console.error(`[upload] photo=${photoId} ${err.name}`)
+      await fail('La marca de agua de la galería no es válida: corrígela en los ajustes de la galería y reintenta.')
+      return { status: 500, error: 'internal' }
     }
     const e = err instanceof Error ? err : new Error('desconocido')
     console.error(`[upload] photo=${photoId} ${e.name}: ${e.message}`)

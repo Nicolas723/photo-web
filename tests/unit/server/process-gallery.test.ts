@@ -169,6 +169,24 @@ describe('processUpload de foto de galería', () => {
   })
 })
 
+describe('marca de agua inválida (falla cerrado)', () => {
+  const bad = { enabled: true, text: '', opacity: 5, position: 'center' }
+  it('processUpload: fila en error con mensaje en español y sin previsualizaciones', async () => {
+    const s = await setup()
+    const row = { id: ID, original_key: `originals/${ID}/x`, mime: 'image/jpeg', kind: 'gallery' }
+    const { db, calls } = fakeDb([{ data: row }, { data: { galleries: { watermark: bad } } }, { data: null }])
+    expect(await processUpload(db, ID, s)).toEqual({ status: 500, error: 'internal' })
+    expect((calls[2].ops[0][1][0] as { status: string; error: string })).toMatchObject({ status: 'error', error: expect.stringContaining('marca de agua') })
+    expect(s.keys().some((k) => k.startsWith('g/'))).toBe(false)
+  })
+  it('regenerateGalleryPreviews → 500 sin escribir', async () => {
+    const s = await setup()
+    const { db } = fakeDb([{ data: { watermark: bad } }, { data: { photo_id: ID } }, { data: { original_key: `originals/${ID}/x`, mime: 'image/jpeg', kind: 'gallery', status: 'ready' } }])
+    expect(await regenerateGalleryPreviews(db, s, GAL, ID)).toEqual({ status: 500, error: 'internal' })
+    expect(s.keys().some((k) => k.startsWith('g/'))).toBe(false)
+  })
+})
+
 describe('regenerateGalleryPreviews', () => {
   const photoRow = { original_key: `originals/${ID}/x`, mime: 'image/jpeg', kind: 'gallery', status: 'ready' }
   it('foto de otra galería → 404 sin escribir', async () => {
