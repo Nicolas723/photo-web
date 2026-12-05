@@ -35,11 +35,13 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return timingSafeEqual(key, expected)
 }
 
-let dummyHash: Promise<string> | undefined
+// Hash ficticio constante (misma forma y coste que uno real).
+const DUMMY_HASH =
+  'scrypt$32768$8$1$7m9P1Aj6_Be5GTgR_pt_rQ$h5roPPmGaBBC5ut78gzTkqloLyIxOevpebVOrFLdnB_2oeZTPJ5tPaQ_b44bWzrf2la8cS3LXIchcYDWJ6W49Q'
+
 /** Verifica contra un hash ficticio para igualar tiempos cuando la galería no existe. */
 export async function dummyVerify(password: string): Promise<void> {
-  dummyHash ??= hashPassword('dummy-password-no-account')
-  await verifyPassword(password, await dummyHash)
+  await verifyPassword(password, DUMMY_HASH)
 }
 
 // Sin 0/O/1/l/I.

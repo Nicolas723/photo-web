@@ -6,6 +6,10 @@ import { ACCESS_TTL_MS, cookieName, verifyAccess } from './cookie'
 import { dummyVerify, verifyPassword } from './password'
 
 export const RATE_LIMIT = { max: 5, windowMs: 15 * 60_000 }
+/** Tope por galería sumando todas las IPs (rotación de IPv6/proxies). */
+export const GLOBAL_RATE = { max: 30, windowMs: 15 * 60_000 }
+const MAX_PASSWORD_LENGTH = 128
+const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/
 export { ACCESS_TTL_MS }
 
 export type GalleryRow = {
@@ -25,10 +29,11 @@ export type GalleryRow = {
 export type PublicGallery = Omit<GalleryRow, 'password_hash'>
 
 export type LoginResult =
-  | { ok: true; galleryId: string; exp: number }
+  | { ok: true; galleryId: string; exp: number; passwordHash: string }
   | { ok: false; error: 'invalid' | 'rate' | 'expired' | 'not-found' }
 
 export async function getGalleryByToken(db: SupabaseClient, token: string): Promise<GalleryRow | null> {
+  if (!TOKEN_RE.test(token)) return null
   const { data, error } = await db.from('galleries').select('*').eq('token', token).maybeSingle()
   if (error || !data) return null
   return data as GalleryRow
@@ -56,28 +61,46 @@ export async function attemptLogin(
     return { ok: false, error: 'not-found' }
   }
 
+  // Insert-first: el intento se registra antes de verificar, así los intentos
+  // paralelos se ven entre sí y no se puede esquivar el límite por concurrencia.
+  const { data: row, error: insErr } = await db
+    .from('gallery_access_attempts')
+    .insert({ gallery_id: g.id, ip_hash: ipHash, at: now.toISOString() })
+    .select('id')
+    .single()
+  if (insErr || !row) {
+    console.error('gallery attempt insert failed', insErr?.code ?? 'unknown')
+    throw new Error('attempt-insert-failed')
+  }
+
   const since = new Date(now.getTime() - RATE_LIMIT.windowMs).toISOString()
-  const { count } = await db
+  const mine = await db
     .from('gallery_access_attempts')
     .select('*', { count: 'exact', head: true })
     .eq('gallery_id', g.id)
     .eq('ip_hash', ipHash)
     .gt('at', since)
-  if ((count ?? 0) >= RATE_LIMIT.max) return { ok: false, error: 'rate' }
+  if (mine.error || mine.count == null || mine.count > RATE_LIMIT.max) return { ok: false, error: 'rate' }
 
+  const sinceGlobal = new Date(now.getTime() - GLOBAL_RATE.windowMs).toISOString()
+  const all = await db
+    .from('gallery_access_attempts')
+    .select('*', { count: 'exact', head: true })
+    .eq('gallery_id', g.id)
+    .gt('at', sinceGlobal)
+  if (all.error || all.count == null || all.count > GLOBAL_RATE.max) return { ok: false, error: 'rate' }
+
+  if (password.length > MAX_PASSWORD_LENGTH) return { ok: false, error: 'invalid' }
   const good = await verifyPassword(password, g.password_hash)
-  if (!good) {
-    await db
-      .from('gallery_access_attempts')
-      .insert({ gallery_id: g.id, ip_hash: ipHash, at: now.toISOString() })
-    return { ok: false, error: 'invalid' }
-  }
+  if (!good) return { ok: false, error: 'invalid' }
+  // Un acierto no cuenta como intento fallido.
+  await db.from('gallery_access_attempts').delete().eq('id', (row as { id: unknown }).id)
   // Solo con la contraseña correcta se revela que expiró.
   if (galleryState(g, now) === 'expired') return { ok: false, error: 'expired' }
 
   let exp = now.getTime() + ACCESS_TTL_MS
   if (g.expires_at) exp = Math.min(exp, new Date(g.expires_at).getTime())
-  return { ok: true, galleryId: g.id, exp }
+  return { ok: true, galleryId: g.id, exp, passwordHash: g.password_hash }
 }
 
 /**
@@ -94,7 +117,7 @@ export async function requireGalleryAccess(
   if (!g) return null
   const now = new Date()
   if (galleryState(g, now) !== 'ok') return null
-  if (!verifyAccess(value, g.id, now)) return null
+  if (!verifyAccess(value, g, now)) return null
   const { password_hash: _omit, ...gallery } = g
   void _omit
   return { gallery }
