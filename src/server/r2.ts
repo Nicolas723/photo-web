@@ -43,17 +43,28 @@ export function r2Client(): S3Client {
   return client.s3
 }
 
-export function presignUpload(key: string, contentType: string, bytes: number): Promise<string> {
+/**
+ * URL firmada de subida. Por defecto al bucket privado; con `bucket: 'public'` y `cacheControl`
+ * (se firma: el cliente debe enviar la misma cabecera `Cache-Control` en el PUT).
+ */
+export function presignUpload(
+  key: string,
+  contentType: string,
+  bytes: number,
+  opts: { bucket?: Bucket; cacheControl?: string } = {},
+): Promise<string> {
   const env = requireEnv()
   return getSignedUrl(
     r2Client(),
     new PutObjectCommand({
-      Bucket: env.r2.privateBucket,
+      Bucket: bucketName(env, opts.bucket ?? 'private'),
       Key: key,
       ContentType: contentType,
       ContentLength: bytes,
+      CacheControl: opts.cacheControl,
     }),
-    { expiresIn: 900 },
+    // Por defecto el firmador no incluye Cache-Control entre las cabeceras firmadas.
+    { expiresIn: 900, ...(opts.cacheControl ? { signableHeaders: new Set(['cache-control']) } : {}) },
   )
 }
 

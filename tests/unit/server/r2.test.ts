@@ -51,3 +51,10 @@ it('deleteObjects lanza si R2 devuelve errores por clave (sin filtrar claves)', 
     send.mockRestore()
   }
 })
+
+it('la subida al bucket público firma cache-control', async () => {
+  stubEnv(fullEnv())
+  const url = new URL(await presignUpload('v/abc.mp4', 'video/mp4', 10, { bucket: 'public', cacheControl: 'public, max-age=31536000, immutable' }))
+  expect(url.pathname).toBe('/media-public/v/abc.mp4')
+  expect(url.searchParams.get('X-Amz-SignedHeaders')?.split(';')).toContain('cache-control')
+})
