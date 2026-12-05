@@ -169,3 +169,53 @@ Los títulos aceptan saltos de línea (`\n`) para controlar cómo se parten en l
 ## Galerías
 
 Cada proyecto elige su vista por defecto y cuáles puede usar el visitante: `grid` (cuadrícula), `masonry` (collage), `justified` (filas), `list` (lista con EXIF), `carousel` y `filmstrip` (tira). El lightbox (zoom, teclado, gestos) está siempre disponible y la presentación a pantalla completa se habilita por proyecto. La vista activa queda en la URL (`?vista=`).
+
+## Galerías privadas
+
+Para entregar las fotos de una sesión a un cliente sin que nada quede público. Se gestionan en el panel, en **Galerías**.
+
+### Crear una galería
+
+1. **Galerías → Nueva galería.** Escribe el nombre del cliente y, si quieres, la fecha de caducidad, el idioma, la marca de agua, las vistas y los formatos de descarga permitidos. Se crea como borrador.
+2. Si dejas la contraseña vacía, el sistema genera un **código de acceso y te lo muestra una sola vez**. Cópialo y guárdalo antes de cerrar el aviso: no se vuelve a ver (si se pierde, usa "Restablecer contraseña" para generar uno nuevo).
+3. En la pestaña **Datos** copia el **enlace de la galería** (`/g/…`) y márcala como **Publicada**: hasta entonces el enlace no funciona.
+4. Manda al cliente el enlace y el código por separado.
+
+### Fotos y límite
+
+En la pestaña **Fotos** se suben varias a la vez (arrastrando o con el selector). Cada galería admite un máximo de fotos (50 por defecto); el contador "Fotos de la galería (n/50)" lo muestra. Las fotos de una galería no aparecen en el portafolio ni en ningún sitio público.
+
+### Caducidad
+
+La fecha de caducidad se cuenta en **hora de Colombia**: la galería sigue abierta todo ese día y se cierra al terminar. Pasada la fecha, el cliente ve un aviso de que la galería expiró, con tus datos de contacto. Se puede ampliar la fecha o quitarla en cualquier momento.
+
+### Marca de agua
+
+Si la activas, las previsualizaciones que ve el cliente llevan el texto que elijas (posición y opacidad ajustables). **Los originales nunca la llevan.** Si cambias la marca después de subir fotos, aparece el aviso "Previsualizaciones desactualizadas": pulsa **Regenerar previsualizaciones** antes de publicar, para que ninguna foto se vea con la marca anterior o sin marca.
+
+### Descargas
+
+El cliente puede descargar en tres formatos (tú eliges cuáles permitir): **Original**, **Alta calidad** (JPEG) y **Web** (ligero). Una foto se descarga directamente; varias se empaquetan en un **ZIP que se arma en el navegador del cliente**, sin pasar por el servidor. En navegadores que no permiten descargas en streaming el ZIP se arma en memoria y tiene un tope de tamaño; el aviso se muestra en pantalla.
+
+### Favoritas
+
+El cliente puede marcar fotos como favoritas. La primera vez se le pide su nombre, para distinguir a varias personas que comparten el enlace (por ejemplo, una pareja). Cada persona ve solo las suyas, con el filtro "Mis favoritas", y puede descargarlas.
+
+### Actividad
+
+En la pestaña **Actividad** ves los accesos y las descargas (fecha, persona, formato y número de fotos) y cuántas favoritas marcó cada persona, con el total de fotos distintas.
+
+### Pasar al portafolio
+
+En la pestaña Fotos, marca las fotos y pulsa "Pasar al portafolio": eliges un proyecto existente o creas uno nuevo (queda en borrador). Se copian con su original, **sin marca de agua**, y la galería conserva las suyas. Después las editas y publicas como cualquier otra foto del portafolio.
+
+### Borrar una galería
+
+Para borrarla hay que escribir el nombre del cliente. **Se borran la galería, sus fotos y sus archivos en R2, las favoritas y la actividad.** Las copias que ya pasaste al portafolio no se tocan. No se puede deshacer.
+
+### Privacidad
+
+- Todo es privado: las fotos de una galería nunca están en el almacén público.
+- Las imágenes y descargas se sirven con **enlaces firmados de corta duración**; un enlace copiado deja de funcionar al poco tiempo.
+- El acceso se guarda en una cookie que dura 7 días. **Restablecer la contraseña cierra todas las sesiones abiertas** de esa galería.
+- Los intentos de contraseña tienen límite: tras varios fallos se pide esperar 15 minutos.
