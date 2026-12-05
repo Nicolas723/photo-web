@@ -13,7 +13,7 @@ const FOREIGN = '44444444-4444-4444-8444-444444444444'
 type Tables = { visitors: { id: string; gallery_id: string; name: string }[]; favs: { visitor_id: string; photo_id: string }[]; gp: { gallery_id: string; photo_id: string }[]; events: Record<string, unknown>[] }
 let t: Tables
 function fake() {
-  const filter = (rows: Record<string, unknown>[], conds: [string, unknown][]) => rows.filter((r) => conds.every(([k, v]) => r[k] === v))
+  const filter = (rows: Record<string, unknown>[], conds: [string, unknown][]) => rows.filter((r) => conds.every(([k, v]) => (v && typeof v === 'object' && 'in' in v ? (v.in as unknown[]).includes(r[k]) : r[k] === v)))
   return {
     from(name: string) {
       const rows = (name === 'gallery_visitors' ? t.visitors : name === 'gallery_favorites' ? t.favs : name === 'gallery_photos' ? t.gp : t.events) as Record<string, unknown>[]
@@ -25,6 +25,10 @@ function fake() {
             return q
           },
           select() {
+            return q
+          },
+          in(k: string, vs: unknown[]) {
+            conds.push([k, { in: vs }])
             return q
           },
           maybeSingle: async () => ({ data: filter(rows, conds)[0] ?? null, error: null }),
@@ -120,13 +124,21 @@ describe('identifyVisitor', () => {
     expect(await identifyVisitor(TOKEN, 'Ana')).toEqual({ error: 'unauthorized' })
     expect(set).not.toHaveBeenCalled()
   })
+  it('idempotente: con visitante válido no crea otra fila ni cookie', async () => {
+    const { identifyVisitor } = await import('@/app/g/[token]/favorites-actions')
+    expect(await identifyVisitor(TOKEN, 'Otra')).toEqual({ ok: true })
+    expect(t.visitors).toHaveLength(1)
+    expect(set).not.toHaveBeenCalled()
+  })
   it('valida el nombre: vacío, largo o con caracteres de control', async () => {
+    access.mockResolvedValue({ gallery: { id: GID } })
     const { identifyVisitor } = await import('@/app/g/[token]/favorites-actions')
     for (const bad of ['', '   ', 'x'.repeat(61), 'a\nb', 'a\u0000b']) expect(await identifyVisitor(TOKEN, bad)).toEqual({ error: 'invalid' })
     expect(set).not.toHaveBeenCalled()
     expect(t.visitors).toHaveLength(1)
   })
   it('crea el visitante (nombre recortado) y fija la cookie firmada', async () => {
+    access.mockResolvedValue({ gallery: { id: GID } })
     const { identifyVisitor } = await import('@/app/g/[token]/favorites-actions')
     const { verifyVisitor } = await import('@/server/galleries/cookie')
     expect(await identifyVisitor(TOKEN, '  Luis  ')).toEqual({ ok: true })
@@ -138,9 +150,21 @@ describe('identifyVisitor', () => {
   })
   it('máximo 200 visitantes por galería → limit', async () => {
     t.visitors = Array.from({ length: 200 }, (_, i) => ({ id: `v${i}`, gallery_id: GID, name: 'x' }))
+    access.mockResolvedValue({ gallery: { id: GID } })
     const { identifyVisitor } = await import('@/app/g/[token]/favorites-actions')
     expect(await identifyVisitor(TOKEN, 'Ana')).toEqual({ error: 'limit' })
     expect(set).not.toHaveBeenCalled()
     expect(t.visitors).toHaveLength(200)
+  })
+})
+
+describe('listFavorites', () => {
+  it('descarta favoritas de fotos que ya no están en la galería', async () => {
+    t.favs = [
+      { visitor_id: VID, photo_id: PHOTO },
+      { visitor_id: VID, photo_id: FOREIGN },
+    ]
+    const { listFavorites } = await import('@/server/galleries/visitors')
+    expect(await listFavorites(fake() as never, VID, GID)).toEqual([PHOTO])
   })
 })

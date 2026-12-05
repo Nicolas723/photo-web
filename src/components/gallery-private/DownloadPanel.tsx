@@ -20,6 +20,7 @@ const TEXT = {
     selected: (n: number) => `Seleccionadas (${n})`,
     all: (n: number) => `Todas (${n})`,
     favorites: (n: number) => `Favoritas (${n})`,
+    downloadFavs: 'Descargar favoritas',
     one: 'Esta foto',
     download: 'Descargar',
     working: 'Preparando…',
@@ -42,6 +43,7 @@ const TEXT = {
     selected: (n: number) => `Selected (${n})`,
     all: (n: number) => `All (${n})`,
     favorites: (n: number) => `Favorites (${n})`,
+    downloadFavs: 'Download favorites',
     one: 'This photo',
     download: 'Download',
     working: 'Preparing…',
@@ -71,21 +73,14 @@ type Props = {
   zipHost: string
   /** Ids de las favoritas del visitante; `undefined` si no hay visitante identificado. */
   favoriteIds?: string[]
-  /** Cambia cuando la barra pide descargar las favoritas: fija ese alcance. */
-  favoritesRequest?: number
 }
 
 /** Descarga de fotos: formato (radios) y alcance (esta foto, selección o todas). Una foto → enlace directo; varias → ZIP. */
-export function DownloadPanel({ token, locale, allowed, photos, selectedIds = [], mode = 'bar', photoId, zipHost, favoriteIds, favoritesRequest = 0 }: Props) {
+export function DownloadPanel({ token, locale, allowed, photos, selectedIds = [], mode = 'bar', photoId, zipHost, favoriteIds }: Props) {
   const tx = TEXT[locale]
   const uid = useId()
   const single = mode === 'single'
   const [scope, setScope] = useState<Scope>('selected')
-  const [seenRequest, setSeenRequest] = useState(favoritesRequest)
-  if (seenRequest !== favoritesRequest) {
-    setSeenRequest(favoritesRequest)
-    setScope('favorites')
-  }
   const [format, setFormat] = useState<DownloadFormat | null>(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<ZipProgress | null>(null)
@@ -93,15 +88,18 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
   const abort = useRef<AbortController | null>(null)
 
   const effectiveScope: Scope = single ? 'one' : scope
-  const ids =
-    effectiveScope === 'one' ? (photoId ? [photoId] : []) : effectiveScope === 'all' ? photos.map((p) => p.id) : effectiveScope === 'favorites' ? (favoriteIds ?? []) : selectedIds
-  const chosen = photos.filter((p) => ids.includes(p.id))
+  const idsFor = (sc: Scope) =>
+    sc === 'one' ? (photoId ? [photoId] : []) : sc === 'all' ? photos.map((p) => p.id) : sc === 'favorites' ? (favoriteIds ?? []) : selectedIds
+  const chosen = photos.filter((p) => idsFor(effectiveScope).includes(p.id))
   const gallery = { download_formats: allowed }
   const offered = offeredFormats(gallery, chosen.map((p) => ({ has_full_jpg: p.hasFull })))
   const current = format && offered.includes(format) ? format : (offered[0] ?? null)
   if (allowed.length === 0) return null
 
-  const run = async () => {
+  const run = async (runScope: Scope = effectiveScope) => {
+    const chosen = photos.filter((p) => idsFor(runScope).includes(p.id))
+    const offered = offeredFormats(gallery, chosen.map((p) => ({ has_full_jpg: p.hasFull })))
+    const current = format && offered.includes(format) ? format : (offered[0] ?? null)
     if (!current || chosen.length === 0) return
     // El selector de archivos exige activación de usuario: se abre aquí, antes de cualquier await.
     const zipName = zipFileName(new Date())
@@ -115,7 +113,7 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
       const res = await fetch(`/g/${token}/descargas`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoIds: effectiveScope === 'favorites' ? 'favorites' : chosen.map((p) => p.id), format: current, zip: chosen.length > 1 }),
+        body: JSON.stringify({ photoIds: runScope === 'favorites' ? 'favorites' : chosen.map((p) => p.id), format: current, zip: chosen.length > 1 }),
         signal: ctl.signal,
       })
       if (!res.ok) throw new ZipError('failed')
@@ -172,12 +170,22 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
         <button
           type="button"
           data-download-run={mode}
-          onClick={run}
+          onClick={() => run()}
           disabled={busy || !current || chosen.length === 0}
           className="inline-flex min-h-11 items-center border border-text px-4 font-mono text-xs uppercase tracking-widest transition-colors hover:bg-text hover:text-bg disabled:opacity-50"
         >
           {busy ? tx.working : single ? tx.download : tx.download}
         </button>
+        {!single && favoriteIds && favoriteIds.length > 0 && (
+          <button
+            type="button"
+            onClick={() => run('favorites')}
+            disabled={busy}
+            className="inline-flex min-h-11 items-center border border-text/40 px-4 font-mono text-xs uppercase tracking-widest transition-colors hover:bg-text hover:text-bg disabled:opacity-50"
+          >
+            {tx.downloadFavs}
+          </button>
+        )}
         {busy && (
           <button type="button" onClick={() => abort.current?.abort()} className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-widest text-muted hover:text-text">
             {tx.cancel}

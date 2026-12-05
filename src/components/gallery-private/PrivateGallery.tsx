@@ -28,8 +28,8 @@ type Props = {
 }
 
 const TEXT = {
-  es: { select: 'Seleccionar fotos', done: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, downloadFavs: 'Descargar favoritas', failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas' },
-  en: { select: 'Select photos', done: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, downloadFavs: 'Download favorites', failed: 'The favorite could not be saved.', toolbar: 'Favorites' },
+  es: { select: 'Seleccionar fotos', done: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas' },
+  en: { select: 'Select photos', done: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites' },
 } as const
 
 /** Galería del cliente: reutiliza la `Gallery` pública con fuentes WebP firmadas y descargas. */
@@ -41,7 +41,6 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
   const [favs, setFavs] = useState<ReadonlySet<string>>(new Set(initialFavorites ?? []))
   const [onlyFavs, setOnlyFavs] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
-  const [favoritesRequest, setFavoritesRequest] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const shown = useMemo(() => (onlyFavs ? photos.filter((p) => favs.has(p.id)) : photos), [onlyFavs, photos, favs])
   const selection = useMemo<Selection | undefined>(
@@ -97,7 +96,7 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
     if (id) await apply(id)
     return null
   }
-  const common = { token, zipHost, locale, allowed: downloadFormats, photos: downloadable, favoriteIds: visitor ? [...favs] : undefined, favoritesRequest }
+  const common = { token, zipHost, locale, allowed: downloadFormats, photos: downloadable, favoriteIds: visitor ? [...favs] : undefined }
 
   return (
     <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-4 py-10 sm:px-8">
@@ -112,18 +111,6 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
           >
             {tx.mine(favs.size)}
           </button>
-          {canDownload && favs.size > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setFavoritesRequest((n) => n + 1)
-                document.querySelector<HTMLElement>('[data-download-run="bar"]')?.focus()
-              }}
-              className="inline-flex min-h-11 items-center border border-text/40 px-4 font-mono text-xs uppercase tracking-widest hover:bg-text hover:text-bg"
-            >
-              {tx.downloadFavs}
-            </button>
-          )}
           {notice && (
             <p role="status" className="font-mono text-xs text-muted">
               {notice}

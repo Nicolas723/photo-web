@@ -31,13 +31,19 @@ type Props = {
 
 export const VIEW_PARAM = 'vista'
 
-export function Gallery({ photos, settings, locale, selection, lightboxFooter }: Props) {
+export function Gallery({ photos: livePhotos, settings, locale, selection, lightboxFooter }: Props) {
   const [lightbox, setLightbox] = useState<number | null>(null)
+  // Con el lightbox abierto la lista se congela: un filtro externo que la encoja no debe dejar el índice fuera de rango.
+  const [frozen, setFrozen] = useState<Photo[] | null>(null)
+  const photos = lightbox !== null && frozen ? frozen : livePhotos
   const [slideshow, setSlideshow] = useState(false)
   const onOpen = useCallback(
     (i: number) => {
       if (selection?.active) selection.onToggle(photos[i].id)
-      else setLightbox(i)
+      else {
+        setFrozen(photos)
+        setLightbox(i)
+      }
     },
     [selection, photos],
   )
@@ -103,8 +109,11 @@ export function Gallery({ photos, settings, locale, selection, lightboxFooter }:
       </div>
       </SelectionContext.Provider>
       {lightbox !== null && (
-        <Lightbox photos={photos} index={lightbox} locale={locale} onClose={() => setLightbox(null)} onIndexChange={setLightbox}
-          footer={lightboxFooter?.(photos[lightbox])}
+        <Lightbox photos={photos} index={lightbox} locale={locale} onClose={() => {
+          setLightbox(null)
+          setFrozen(null)
+        }} onIndexChange={setLightbox}
+          footer={photos[lightbox] ? lightboxFooter?.(photos[lightbox]) : undefined}
         />
       )}
       {slideshow && <Slideshow photos={photos} startIndex={0} locale={locale} onClose={() => setSlideshow(false)} />}

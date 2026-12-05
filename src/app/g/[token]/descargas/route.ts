@@ -23,9 +23,9 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 type Row = { photos: (DownloadPhoto & { status: string }) | null }
 
 /** Ids de las favoritas del visitante actual (null sin visitante → 400 `no-visitor`). */
-async function favoriteIds(db: SupabaseClient, visitorId: string | undefined): Promise<string[] | null> {
+async function favoriteIds(db: SupabaseClient, galleryId: string, visitorId: string | undefined): Promise<string[] | null> {
   // `requireGalleryAccess` solo devuelve visitorId si la fila existe en esta galería.
-  return visitorId ? listFavorites(db, visitorId) : null
+  return visitorId ? listFavorites(db, visitorId, galleryId) : null
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -52,7 +52,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
   let wanted: Set<string> | null = null // null = todas
   if (photoIds === 'favorites') {
-    const ids = await favoriteIds(db, visitorId)
+    const ids = await favoriteIds(db, gallery.id, visitorId).catch(() => undefined)
+    if (ids === undefined) return json({ error: 'unavailable' }, 503)
     if (!ids) return json({ error: 'no-visitor' }, 400)
     wanted = new Set(ids)
   } else if (photoIds !== 'all') {

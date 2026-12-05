@@ -39,6 +39,7 @@ const access = vi.fn()
 const events: Record<string, unknown>[] = []
 let rows: unknown[] = []
 let favRows: { photo_id: string }[] = []
+let favError = false
 vi.mock('@/server/galleries/access', () => ({ requireGalleryAccess: (...a: unknown[]) => access(...a) }))
 vi.mock('@/server/supabase', () => ({
   createSupabaseAdminClient: () => ({
@@ -46,8 +47,13 @@ vi.mock('@/server/supabase', () => ({
       t === 'gallery_events'
         ? { insert: async (r: Record<string, unknown>) => (events.push(r), { error: null }) }
         : t === 'gallery_favorites'
-          ? { select: () => ({ eq: async () => ({ data: favRows, error: null }) }) }
-          : { select: () => ({ eq: () => ({ order: async () => ({ data: rows, error: null }) }) }) },
+          ? { select: () => ({ eq: async () => (favError ? { data: null, error: { code: 'x' } } : { data: favRows, error: null }) }) }
+          : { select: () => ({
+            eq: () => ({
+              order: async () => ({ data: rows, error: null }),
+              in: async (_k: string, ids: string[]) => ({ data: ids.filter((i) => i !== FOREIGN).map((photo_id) => ({ photo_id })), error: null }),
+            }),
+          }) },
   }),
 }))
 
@@ -69,6 +75,7 @@ beforeEach(() => {
   events.length = 0
   access.mockReset().mockResolvedValue({ gallery })
   favRows = []
+  favError = false
   rows = [jpeg, raw].map((p) => ({ photos: { ...p, status: 'ready' } }))
 })
 
@@ -109,6 +116,10 @@ describe('POST /g/<token>/descargas', () => {
     expect(events).toEqual([{ gallery_id: 'gid', kind: 'download', photo_ids: [B], format: 'web', visitor_id: 'vid' }])
     favRows = []
     expect((await post({ photoIds: 'favorites', format: 'web' })).status).toBe(400)
+    favError = true
+    const err = await post({ photoIds: 'favorites', format: 'web' })
+    expect(err.status).toBe(503)
+    expect(await err.json()).toEqual({ error: 'unavailable' })
   })
   it('firma attachment + filename*, numera en orden de galería y registra el evento sin nombres', async () => {
     const res = await post({ photoIds: [B, A], format: 'full' })

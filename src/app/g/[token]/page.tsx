@@ -53,7 +53,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
     )
   }
 
-  const initialFavorites = access.visitorId ? await listFavorites(db, access.visitorId) : null
+  const initialFavorites = access.visitorId ? await listFavorites(db, access.visitorId, row.id).catch(() => []) : null
   const { photos, downloadable } = await loadPhotos(db, row.id, locale)
   const g = (row.gallery ?? {}) as { defaultView?: ViewId; enabledViews?: ViewId[] }
   const enabledViews = g.enabledViews?.filter((v) => VIEW_IDS.includes(v)) ?? []

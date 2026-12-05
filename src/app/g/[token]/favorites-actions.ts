@@ -9,13 +9,15 @@ import { createSupabaseAdminClient } from '@/server/supabase'
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{22}$/)
 // Sin caracteres de control; recortado, 1..60.
-const name = z.string().trim().min(1).max(60).refine((v) => !/[\p{Cc}]/u.test(v))
+const name = z.string().trim().min(1).max(60).refine((v) => !/[\p{Cc}\p{Cf}]/u.test(v))
 
 export async function identifyVisitor(tokenArg: string, nameArg: string): Promise<{ ok: true } | { error: 'invalid' | 'unauthorized' | 'limit' | 'failed' }> {
   const t = token.safeParse(tokenArg)
   if (!t.success) return { error: 'unauthorized' }
   const access = await requireGalleryAccess(t.data)
   if (!access) return { error: 'unauthorized' }
+  // Idempotente: con un visitante válido de esta galería no se crea otra fila.
+  if (access.visitorId) return { ok: true }
   const n = name.safeParse(nameArg)
   if (!n.success) return { error: 'invalid' }
   const created = await createVisitor(createSupabaseAdminClient(), access.gallery.id, n.data)

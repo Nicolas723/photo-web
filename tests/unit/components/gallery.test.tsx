@@ -58,3 +58,12 @@ it('las seis vistas renderizan todas las fotos', async () => {
     expect(document.querySelectorAll('[data-gallery-view] img').length).toBeGreaterThanOrEqual(3)
   }
 })
+
+it('con el lightbox abierto, una lista que se encoge no rompe el render (lista congelada)', async () => {
+  const footer = (p: Photo) => <span data-testid="footer">{p.id}</span>
+  const { rerender } = render(<Gallery photos={photos} settings={s} locale="es" lightboxFooter={footer} />)
+  await userEvent.click(screen.getAllByRole('button', { name: /ampliar/i })[2])
+  expect(screen.getByTestId('footer')).toHaveTextContent('f3')
+  expect(() => rerender(<Gallery photos={photos.slice(0, 1)} settings={s} locale="es" lightboxFooter={footer} />)).not.toThrow()
+  expect(screen.getByTestId('footer')).toHaveTextContent('f3')
+})

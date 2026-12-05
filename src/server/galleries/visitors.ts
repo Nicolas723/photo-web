@@ -27,8 +27,14 @@ export async function toggleFavorite(db: SupabaseClient, visitorId: string, phot
   return true
 }
 
-export async function listFavorites(db: SupabaseClient, visitorId: string): Promise<string[]> {
+/** Favoritas del visitante que siguen en la galería (descarta fotos retiradas de ella). */
+export async function listFavorites(db: SupabaseClient, visitorId: string, galleryId: string): Promise<string[]> {
   const { data, error } = await db.from('gallery_favorites').select('photo_id').eq('visitor_id', visitorId)
   if (error) throw new Error('favorites-failed')
-  return ((data ?? []) as { photo_id: string }[]).map((r) => r.photo_id)
+  const ids = ((data ?? []) as { photo_id: string }[]).map((r) => r.photo_id)
+  if (ids.length === 0) return ids
+  const inGallery = await db.from('gallery_photos').select('photo_id').eq('gallery_id', galleryId).in('photo_id', ids)
+  if (inGallery.error) throw new Error('favorites-failed')
+  const keep = new Set(((inGallery.data ?? []) as { photo_id: string }[]).map((r) => r.photo_id))
+  return ids.filter((id) => keep.has(id))
 }
