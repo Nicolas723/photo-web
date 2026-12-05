@@ -5,6 +5,7 @@ import { normalizeTags, parseSpanishInt, projectInputSchema, slugify } from '@/s
 const st = {
   auth: { ok: true } as { ok: true } | { ok: false; error: string },
   readyPhotos: 0,
+  missingAlt: false,
   projectIds: [] as string[],
   insertError: null as null | { code: string },
   writes: vi.fn(),
@@ -25,7 +26,7 @@ const db = {
   from: (t: string) => ({
     select: () =>
       t === 'project_photos'
-        ? chain({ data: Array.from({ length: st.readyPhotos }, () => ({})), error: null })
+        ? chain({ data: Array.from({ length: st.readyPhotos }, () => ({ alt: { es: st.missingAlt ? '' : 'x' } })), error: null })
         : chain({ data: st.projectIds.map((id) => ({ id })), error: null }),
     insert: (v: unknown) => {
       st.writes('insert', v)
@@ -68,6 +69,7 @@ const save = async (f: FormData) => (await (await import('@/app/admin/(panel)/pr
 beforeEach(() => {
   st.auth = { ok: true }
   st.readyPhotos = 0
+  st.missingAlt = false
   st.projectIds = []
   st.insertError = null
   st.writes.mockClear()
@@ -140,6 +142,12 @@ describe('saveProject', () => {
     const r = await save(form())
     expect(r).toMatchObject({ ok: false, values: { title_es: 'Casa en la Ladera', enabledViews: ['grid', 'masonry'] } })
   })
+  it('publicar con fotos sin alt.es → missing-alt y sin escritura', async () => {
+    st.readyPhotos = 2
+    st.missingAlt = true
+    expect(await save(form({ id: ID, published: 'on' }))).toMatchObject({ ok: false, errors: { published: 'missing-alt' } })
+    expect(st.writes).not.toHaveBeenCalled()
+  })
   it('publicar con fotos listas → ok', async () => {
     st.readyPhotos = 2
     expect((await save(form({ id: ID, published: 'on' }))).ok).toBe(true)
@@ -161,6 +169,13 @@ describe('otras acciones', () => {
     expect(await a.togglePublished(ID, true)).toEqual({ ok: false, error: 'no-photos' })
     expect(st.writes).not.toHaveBeenCalled()
     expect(await a.togglePublished(ID, false)).toEqual({ ok: true })
+  })
+  it('togglePublished(true) con fotos sin alt.es → missing-alt', async () => {
+    const a = await import('@/app/admin/(panel)/proyectos/actions')
+    st.readyPhotos = 1
+    st.missingAlt = true
+    expect(await a.togglePublished(ID, true)).toEqual({ ok: false, error: 'missing-alt' })
+    expect(st.writes).not.toHaveBeenCalled()
   })
   it('deleteProject borra project_photos y proyecto', async () => {
     const a = await import('@/app/admin/(panel)/proyectos/actions')

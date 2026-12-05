@@ -18,6 +18,7 @@ export const ERROR_COPY: Record<string, string> = {
   invalid: 'Revisa este campo.',
   'not-enabled': 'La vista por defecto debe estar habilitada.',
   'no-photos': 'Añade al menos una foto lista antes de publicar',
+  'missing-alt': 'Hay fotos sin texto alternativo. Complétalo en la pestaña Fotos antes de publicar.',
   unauthorized: 'Sesión caducada. Entra de nuevo.',
   forbidden: 'No tienes permiso para hacer esto.',
   failed: 'No se pudo guardar. Inténtalo de nuevo.',

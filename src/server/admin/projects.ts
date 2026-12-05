@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { countMissingAlt } from '@/server/admin/project-photos'
 import { CATEGORIES, DEFAULT_SCENE, VIEW_IDS, type Category, type ViewId } from '@/content/model'
 
 export const MAX_TAGS = 12
@@ -152,6 +153,13 @@ export async function countReadyPhotos(db: SupabaseClient, projectId: string): P
     .eq('photos.status', 'ready')
   if (error) throw new Error('No se pudieron contar las fotos')
   return data?.length ?? 0
+}
+
+/** Condición para publicar: fotos listas y texto alternativo en español en todas las fotos del proyecto. */
+export async function publishBlocker(db: SupabaseClient, projectId: string): Promise<'no-photos' | 'missing-alt' | null> {
+  if ((await countReadyPhotos(db, projectId)) === 0) return 'no-photos'
+  if ((await countMissingAlt(db, projectId)) > 0) return 'missing-alt'
+  return null
 }
 
 function toRow(input: ProjectInput, galleryExtra: Record<string, unknown> = {}) {

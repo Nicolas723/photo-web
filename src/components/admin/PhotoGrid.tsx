@@ -1,0 +1,247 @@
+'use client'
+
+import { useRef, useState, useTransition } from 'react'
+import {
+  deletePhoto,
+  removePhotoFromProject,
+  reorderProjectPhotos,
+  setCover,
+  updatePhotoAlt,
+  type PhotoActionResult,
+} from '@/app/admin/(panel)/proyectos/[id]/fotos/actions'
+import type { ProjectPhoto } from '@/server/admin/project-photos'
+import { LocalizedField } from './LocalizedField'
+import { SortableList } from './SortableList'
+
+const btn =
+  'inline-flex min-h-11 items-center justify-center border border-line px-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent hover:text-accent aria-pressed:border-accent aria-pressed:text-accent'
+
+const ERROR_COPY: Record<string, string> = {
+  unauthorized: 'Sesión caducada. Entra de nuevo.',
+  forbidden: 'No tienes permiso para hacer esto.',
+  invalid: 'El orden no coincide con las fotos del proyecto. Recarga la página.',
+  'not-found': 'La foto ya no existe. Recarga la página.',
+  failed: 'No se pudo guardar. Inténtalo de nuevo.',
+}
+const copy = (code: string) => ERROR_COPY[code] ?? ERROR_COPY.failed
+
+type Actions = {
+  onReorder: (projectId: string, ids: string[]) => Promise<PhotoActionResult>
+  onAlt: (projectId: string, photoId: string, alt: { es: string; en?: string | null }) => Promise<PhotoActionResult>
+  onCover: (projectId: string, photoId: string | null) => Promise<PhotoActionResult>
+  onRemove: (projectId: string, photoId: string) => Promise<PhotoActionResult>
+  onDelete: (projectId: string, photoId: string) => Promise<PhotoActionResult | { ok: true; deleted: boolean }>
+}
+
+type Props = Partial<Actions> & {
+  projectId: string
+  photos: ProjectPhoto[]
+  /** Base pública de los derivados (NEXT_PUBLIC_MEDIA_BASE_URL). */
+  mediaBaseUrl: string
+  confirmFn?: (message: string) => boolean
+  debounceMs?: number
+}
+
+type ItemProps = {
+  photo: ProjectPhoto
+  index: number
+  src: string
+  saveAlt: (photo: ProjectPhoto, alt: { es: string; en: string }) => Promise<PhotoActionResult>
+  onCover: () => void
+  onRemove: () => void
+  onDelete: () => void
+}
+
+function PhotoItem({ photo, index, src, saveAlt, onCover, onRemove, onDelete }: ItemProps) {
+  const [status, setStatus] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [missing, setMissing] = useState(!photo.alt.es.trim())
+  const saved = useRef(`${photo.alt.es}\u0000${photo.alt.en ?? ''}`)
+
+  async function save(form: HTMLFormElement) {
+    const f = new FormData(form)
+    const alt = { es: String(f.get('alt_es') ?? '').trim(), en: String(f.get('alt_en') ?? '').trim() }
+    const key = `${alt.es}\u0000${alt.en}`
+    if (key === saved.current) return
+    setFailed(false)
+    setStatus('Guardando…')
+    const r = await saveAlt(photo, alt)
+    if (r.ok) {
+      saved.current = key
+      setMissing(!alt.es)
+      setStatus('Texto alternativo guardado')
+    } else {
+      setFailed(true)
+      setStatus(copy(r.error))
+    }
+  }
+
+  return (
+    <div className="grid gap-3 md:grid-cols-[8rem_1fr]">
+      {photo.status === 'ready' ? (
+        // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada (480 px webp) servida desde R2
+        <img src={src} alt={photo.alt.es || `Foto ${index + 1}`} width={128} height={96} className="h-24 w-32 object-cover" />
+      ) : (
+        <div className="grid h-24 w-32 place-items-center border border-line font-mono text-xs uppercase text-muted">
+          {photo.status === 'error' ? 'Con error' : 'Procesando'}
+        </div>
+      )}
+      <div className="grid gap-3">
+        <p className="break-all font-mono text-xs text-muted">{photo.name}</p>
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save(e.currentTarget)
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(e.currentTarget)
+          }}
+        >
+          <LocalizedField name="alt" label="Texto alternativo" es={photo.alt.es} en={photo.alt.en} />
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" className={btn}>
+              Guardar
+            </button>
+            <p role="status" className={`font-mono text-sm ${failed ? 'text-accent' : 'text-muted'}`}>
+              {status}
+            </p>
+          </div>
+        </form>
+        {missing && <p className="font-mono text-sm text-accent">Falta texto alternativo</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={btn} aria-pressed={photo.isCover} onClick={onCover}>
+            Portada
+          </button>
+          <button type="button" className={btn} onClick={onRemove}>
+            Quitar del proyecto
+          </button>
+          <button type="button" className={btn} onClick={onDelete}>
+            Borrar foto
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Lista reordenable de las fotos del proyecto con texto alternativo, portada, quitar y borrar. */
+export function PhotoGrid({
+  projectId,
+  photos: initial,
+  mediaBaseUrl,
+  onReorder = reorderProjectPhotos,
+  onAlt = updatePhotoAlt,
+  onCover = setCover,
+  onRemove = removePhotoFromProject,
+  onDelete = deletePhoto,
+  confirmFn = (m) => window.confirm(m),
+  debounceMs = 600,
+}: Props) {
+  const [photos, setPhotos] = useState(initial)
+  const [seen, setSeen] = useState(initial)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [, start] = useTransition()
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  // Tras router.refresh() llegan fotos nuevas: se adopta el estado del servidor.
+  if (initial !== seen) {
+    setSeen(initial)
+    setPhotos(initial)
+  }
+
+  const fail = (r: { ok: boolean; error?: string }) => setError(r.ok ? '' : copy(r.error ?? 'failed'))
+
+  function reorder(ids: string[]) {
+    setPhotos((list) => ids.map((id) => list.find((p) => p.photoId === id)!))
+    setStatus('')
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      start(async () => {
+        const r = await onReorder(projectId, ids)
+        fail(r)
+        if (r.ok) setStatus('Orden guardado')
+      })
+    }, debounceMs)
+  }
+  function cover(p: ProjectPhoto) {
+    const next = p.isCover ? null : p.photoId
+    start(async () => {
+      const r = await onCover(projectId, next)
+      fail(r)
+      if (r.ok) {
+        setPhotos((list) => list.map((x) => ({ ...x, isCover: x.photoId === next })))
+        setStatus(next ? 'Portada actualizada' : 'Portada quitada: se usará la primera foto')
+      }
+    })
+  }
+  function remove(p: ProjectPhoto) {
+    start(async () => {
+      const r = await onRemove(projectId, p.photoId)
+      fail(r)
+      if (r.ok) {
+        setPhotos((list) => list.filter((x) => x.photoId !== p.photoId))
+        setStatus('Foto quitada del proyecto')
+      }
+    })
+  }
+  function destroy(p: ProjectPhoto) {
+    if (
+      !confirmFn(
+        `¿Borrar «${p.name}»? Se borrará del todo si no se usa en otro proyecto ni en el inicio o Sobre mí; si se usa, solo se quitará de este proyecto.`,
+      )
+    )
+      return
+    start(async () => {
+      const r = await onDelete(projectId, p.photoId)
+      fail(r)
+      if (r.ok) {
+        setPhotos((list) => list.filter((x) => x.photoId !== p.photoId))
+        setStatus(
+          'deleted' in r && !r.deleted
+            ? 'La foto se usa en otro sitio: solo se ha quitado de este proyecto'
+            : 'Foto borrada',
+        )
+      }
+    })
+  }
+
+  if (photos.length === 0) return <p className="font-mono text-sm text-muted">Este proyecto todavía no tiene fotos.</p>
+  const missing = photos.filter((p) => !p.alt.es.trim()).length
+  return (
+    <div className="grid gap-4">
+      {missing > 0 && (
+        <p className="font-mono text-sm text-muted">
+          {missing === 1 ? '1 foto sin texto alternativo' : `${missing} fotos sin texto alternativo`}: hace falta en todas para publicar el proyecto.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="font-mono text-sm text-accent">
+          {error}
+        </p>
+      )}
+      <SortableList
+        items={photos}
+        getId={(p) => p.photoId}
+        getLabel={(p) => p.name}
+        label="Fotos del proyecto"
+        onReorder={reorder}
+        renderItem={(p, i) => (
+          <PhotoItem
+            photo={p}
+            index={i}
+            src={`${mediaBaseUrl}/p/${p.photoId}/480.webp`}
+            saveAlt={(photo, alt) => onAlt(projectId, photo.photoId, alt)}
+            onCover={() => cover(p)}
+            onRemove={() => remove(p)}
+            onDelete={() => destroy(p)}
+          />
+        )}
+      />
+      <p role="status" className="font-mono text-sm text-muted">
+        {status}
+      </p>
+    </div>
+  )
+}

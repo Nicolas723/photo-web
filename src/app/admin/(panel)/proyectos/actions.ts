@@ -4,12 +4,12 @@ import { z } from 'zod'
 import { updateTag } from 'next/cache'
 import { requireAdminAction } from '@/server/auth'
 import {
-  countReadyPhotos,
   createProject,
   deleteProjectRow,
   issuesToErrors,
   parseProjectForm,
   projectInputSchema,
+  publishBlocker,
   setProjectOrder,
   updateProject,
 } from '@/server/admin/projects'
@@ -32,7 +32,7 @@ export type SaveProjectState =
   | { ok: false; errors: Record<string, string>; values?: FormValues }
   | null
 
-export type SimpleResult = { ok: true } | { ok: false; error: 'unauthorized' | 'forbidden' | 'no-photos' | 'invalid' | 'failed' }
+export type SimpleResult = { ok: true } | { ok: false; error: 'unauthorized' | 'forbidden' | 'no-photos' | 'missing-alt' | 'invalid' | 'failed' }
 
 const idSchema = z.uuid()
 
@@ -51,8 +51,8 @@ export async function saveProject(_prev: SaveProjectState, formData: FormData): 
 
   if (input.published) {
     // Un proyecto nuevo no tiene fotos todavía: no puede nacer publicado.
-    const ready = id ? await countReadyPhotos(auth.db, id) : 0
-    if (ready === 0) return { ok: false, errors: { published: 'no-photos' }, values }
+    const blocker = id ? await publishBlocker(auth.db, id) : 'no-photos'
+    if (blocker) return { ok: false, errors: { published: blocker }, values }
   }
 
   const result = id ? await updateProject(auth.db, id, input) : await createProject(auth.db, input)
@@ -84,7 +84,10 @@ export async function togglePublished(id: string, value: boolean): Promise<Simpl
   const auth = await requireAdminAction()
   if (!auth.ok) return { ok: false, error: auth.error }
   if (!idSchema.safeParse(id).success || typeof value !== 'boolean') return { ok: false, error: 'invalid' }
-  if (value && (await countReadyPhotos(auth.db, id)) === 0) return { ok: false, error: 'no-photos' }
+  if (value) {
+    const blocker = await publishBlocker(auth.db, id)
+    if (blocker) return { ok: false, error: blocker }
+  }
   const { error } = await auth.db.from('projects').update({ published: value }).eq('id', id)
   if (error) return { ok: false, error: 'failed' }
   updateTag('content')
