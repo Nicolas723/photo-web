@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DERIVATIVE_WIDTHS } from '@/lib/photo-src'
 import { downloadKey, publicDerivativeKey } from '@/server/media/keys'
+import { deleteUnusedPhotos, photoReferencesFor } from '@/server/admin/photo-refs'
 import type { MediaStorage } from '@/server/media/storage'
 
 export const MAX_ALT = 300
@@ -21,6 +22,8 @@ export type ProjectPhoto = {
   height: number | null
   name: string
   isCover: boolean
+  /** Otro proyecto, portada, inicio o sobre mí la usan: quitarla del proyecto no la borra. */
+  usedElsewhere: boolean
 }
 
 export async function listProjectPhotos(db: SupabaseClient, projectId: string): Promise<ProjectPhoto[]> {
@@ -33,6 +36,8 @@ export async function listProjectPhotos(db: SupabaseClient, projectId: string): 
     db.from('projects').select('cover_photo_id').eq('id', projectId).maybeSingle(),
   ])
   if (links.error || project.error) throw new Error('No se pudieron leer las fotos del proyecto')
+  const rows0 = (links.data ?? []) as unknown as { photo_id: string }[]
+  const refs = await photoReferencesFor(db, rows0.map((r) => r.photo_id), { exceptProjectId: projectId })
   const cover = (project.data as { cover_photo_id: string | null } | null)?.cover_photo_id ?? null
   type Row = {
     photo_id: string
@@ -49,6 +54,7 @@ export async function listProjectPhotos(db: SupabaseClient, projectId: string): 
     height: r.photos.height,
     name: r.photos.original_name,
     isCover: r.photo_id === cover,
+    usedElsewhere: refs.get(r.photo_id)?.used ?? false,
   }))
 }
 
@@ -136,18 +142,6 @@ export function photoObjectKeys(photoId: string, originalKey: string): { public:
   return { public: pub, private: [originalKey, downloadKey(photoId, 'full'), downloadKey(photoId, 'web')] }
 }
 
-async function usedElsewhere(db: SupabaseClient, projectId: string, photoId: string): Promise<boolean> {
-  const [links, covers, settings] = await Promise.all([
-    db.from('project_photos').select('project_id').eq('photo_id', photoId).neq('project_id', projectId).limit(1),
-    db.from('projects').select('id').eq('cover_photo_id', photoId).neq('id', projectId).limit(1),
-    db.from('site_settings').select('home, about, home_draft, about_draft').eq('id', 1).maybeSingle(),
-  ])
-  if (links.error || covers.error || settings.error) throw new Error('No se pudo comprobar el uso de la foto')
-  if ((links.data?.length ?? 0) > 0 || (covers.data?.length ?? 0) > 0) return true
-  // Búsqueda conservadora: el id en cualquier parte del JSON publicado o del borrador cuenta como uso.
-  return JSON.stringify(settings.data ?? {}).includes(photoId)
-}
-
 export type DeletePhotoResult =
   | { ok: true; deleted: boolean }
   | { ok: false; code: 'not-found' | 'invalid' | 'failed' }
@@ -173,26 +167,13 @@ export async function removeOrDeletePhoto(
   ])
   if (own.error || ownCover.error) return { ok: false, code: 'failed' }
   if (!own.data && !ownCover.data) return { ok: false, code: 'invalid' }
-  let shared: boolean
-  try {
-    shared = await usedElsewhere(db, projectId, photoId)
-  } catch {
-    return { ok: false, code: 'failed' }
-  }
   const removed = await removeProjectPhoto(db, projectId, photoId)
   if (!removed.ok) return { ok: false, code: 'failed' }
-  if (shared) return { ok: true, deleted: false }
-
-  // Si otra referencia apareció entre medias, la clave foránea (restrict) impide borrar la fila.
-  const del = await db.from('photos').delete().eq('id', photoId)
-  if (del.error) return { ok: true, deleted: false }
-  const keys = photoObjectKeys(photoId, (photo as { original_key: string }).original_key)
-  for (const bucket of ['public', 'private'] as const) {
-    try {
-      await storage.delete(bucket, keys[bucket])
-    } catch (e) {
-      console.error(`[fotos] objetos huérfanos en R2 (${bucket}): ${keys[bucket].join(', ')}`, e instanceof Error ? e.message : e)
-    }
+  try {
+    // Tras quitar el enlace, si nada más la referencia se borra (fila y objetos).
+    const deleted = await deleteUnusedPhotos(db, storage, [photoId])
+    return { ok: true, deleted: deleted.includes(photoId) }
+  } catch {
+    return { ok: true, deleted: false }
   }
-  return { ok: true, deleted: true }
 }

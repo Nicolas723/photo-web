@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { deleteUnusedPhotos } from '@/server/admin/photo-refs'
 import { countMissingAlt } from '@/server/admin/project-photos'
+import type { MediaStorage } from '@/server/media/storage'
 import { CATEGORIES, DEFAULT_SCENE, VIEW_IDS, type Category, type ViewId } from '@/content/model'
 
 export const MAX_TAGS = 12
@@ -206,6 +208,34 @@ export async function deleteProjectRow(db: SupabaseClient, id: string): Promise<
   if (a.error) return false
   const b = await db.from('projects').delete().eq('id', id)
   return !b.error
+}
+
+/**
+ * Borra el proyecto y, después, cada una de sus fotos que ningún otro sitio referencia (otros proyectos,
+ * portadas, inicio o sobre mí, publicados o en borrador): fila y objetos de R2. Las compartidas se conservan.
+ * Devuelve cuántas fotos se borraron, o `null` si falló el borrado del proyecto.
+ */
+export async function deleteProjectWithPhotos(db: SupabaseClient, storage: MediaStorage, id: string): Promise<{ photosDeleted: number } | null> {
+  const [links, cover] = await Promise.all([
+    db.from('project_photos').select('photo_id').eq('project_id', id),
+    db.from('projects').select('cover_photo_id').eq('id', id).maybeSingle(),
+  ])
+  if (links.error || cover.error) return null
+  const ids = new Set<string>()
+  for (const r of (links.data ?? []) as { photo_id?: string }[]) if (r.photo_id) ids.add(r.photo_id)
+  const coverId = (cover.data as { cover_photo_id?: string | null } | null)?.cover_photo_id
+  if (coverId) ids.add(coverId)
+  if (!(await deleteProjectRow(db, id))) return null
+  if (ids.size === 0) return { photosDeleted: 0 }
+  try {
+    const deleted = await deleteUnusedPhotos(db, storage, [...ids])
+    console.info(`[proyectos] proyecto ${id} borrado; fotos borradas: ${deleted.length} de ${ids.size}`)
+    return { photosDeleted: deleted.length }
+  } catch (e) {
+    // El proyecto ya no existe; las fotos quedan sin usar y se podrán borrar a mano desde otro proyecto.
+    console.error(`[proyectos] proyecto ${id} borrado, pero no se pudieron borrar sus fotos`, e instanceof Error ? e.message : e)
+    return { photosDeleted: 0 }
+  }
 }
 
 /** Reordena en una sola sentencia (RPC). La lista debe ser exactamente el conjunto de proyectos existentes. */

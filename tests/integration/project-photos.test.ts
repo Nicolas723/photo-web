@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addPhotos, countMissingAlt, listProjectPhotos, removeOrDeletePhoto, setPhotoAlt, setPhotoOrder, setProjectCover,
 } from '@/server/admin/project-photos'
-import { createProject, deleteProjectRow, projectInputSchema, publishBlocker, updateProject } from '@/server/admin/projects'
+import { createProject, deleteProjectRow, deleteProjectWithPhotos, projectInputSchema, publishBlocker, updateProject } from '@/server/admin/projects'
 import { memoryStorage } from '@/server/media/storage'
 import { integrationEnv, photoRow } from './helpers'
 
@@ -110,6 +110,41 @@ describe.skipIf(!env)('fotos de proyecto (cliente admin)', () => {
     } finally {
       if (saved) await admin.from('site_settings').update({ home_draft: saved.home_draft, about_draft: saved.about_draft }).eq('id', 1)
       if (projectId) await deleteProjectRow(admin, projectId)
+      await admin.from('photos').delete().like('original_key', `test/${tag}-%`)
+    }
+  })
+
+  it('deleteProjectWithPhotos: borra la foto exclusiva (fila y objetos) y conserva la compartida con otro proyecto', async () => {
+    const { admin } = env!
+    const tag = randomUUID().slice(0, 8)
+    const projects: string[] = []
+    const mk = (suffix: string) =>
+      projectInputSchema.parse({
+        slug: `test-${tag}-${suffix}`, title: { es: `T ${suffix}` }, summary: { es: 'r' }, description: { es: 'd' }, category: 'eventos',
+        tags: [], year: 2024, credits: [], gallery: { defaultView: 'grid', enabledViews: ['grid'] },
+      })
+    try {
+      const a = await createProject(admin, mk('a'))
+      const b = await createProject(admin, mk('b'))
+      if (!a.ok || !b.ok) throw new Error('no se crearon los proyectos')
+      projects.push(a.id, b.id)
+      const ins = async (n: number) =>
+        (await admin.from('photos').insert({ ...photoRow(`test/${tag}-${n}`, 'ready'), width: 10, height: 10 }).select('id').single()).data!.id as string
+      const [exclusive, shared] = [await ins(1), await ins(2)]
+      await addPhotos(admin, a.id, [exclusive, shared])
+      await addPhotos(admin, b.id, [shared])
+      const storage = memoryStorage()
+      await storage.put('private', `test/${tag}-1`, Buffer.from('x'), 'image/jpeg')
+      await storage.put('private', `test/${tag}-2`, Buffer.from('x'), 'image/jpeg')
+
+      expect(await deleteProjectWithPhotos(admin, storage, a.id)).toEqual({ photosDeleted: 1 })
+      expect((await admin.from('projects').select('id').eq('id', a.id)).data).toEqual([])
+      expect((await admin.from('photos').select('id').eq('id', exclusive)).data).toEqual([])
+      expect((await admin.from('photos').select('id').eq('id', shared)).data).toHaveLength(1)
+      expect(storage.keys()).not.toContain(`test/${tag}-1`)
+      expect(storage.keys()).toContain(`test/${tag}-2`)
+    } finally {
+      for (const id of projects) await deleteProjectRow(admin, id)
       await admin.from('photos').delete().like('original_key', `test/${tag}-%`)
     }
   })

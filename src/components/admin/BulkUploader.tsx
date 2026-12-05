@@ -52,6 +52,9 @@ export function BulkUploader({ projectId, deps = browserDeps, onAdd = addPhotosT
   const [dragging, setDragging] = useState(false)
   const [state, setState] = useState<QueueState>({ files: [], totalPct: 0, stopped: null })
   const [assignError, setAssignError] = useState('')
+  // Fotos ya listas que no se pudieron añadir al proyecto: se reintenta la asignación sin volver a subirlas.
+  const [unassigned, setUnassigned] = useState<string[]>([])
+  const [retrying, setRetrying] = useState(false)
   const latest = useRef({ projectId, onAdd, onAssigned: onAssigned ?? (() => router.refresh()) })
   useEffect(() => {
     latest.current = { projectId, onAdd, onAssigned: onAssigned ?? (() => router.refresh()) }
@@ -67,7 +70,8 @@ export function BulkUploader({ projectId, deps = browserDeps, onAdd = addPhotosT
           const cur = latest.current
           const r = await cur.onAdd(cur.projectId, [photoId])
           if (!r.ok) {
-            setAssignError('Una foto se subió pero no se pudo añadir al proyecto. Recarga la página para comprobarlo.')
+            setUnassigned((ids) => [...ids, photoId])
+            setAssignError('Una foto se subió pero no se pudo añadir al proyecto.')
             throw new Error(r.error)
           }
           cur.onAssigned()
@@ -81,6 +85,23 @@ export function BulkUploader({ projectId, deps = browserDeps, onAdd = addPhotosT
   const ready = state.files.filter((f) => f.status === 'ready').length
   const failed = state.files.filter((f) => f.status === 'error').length
   const announcement = ready + failed === 0 ? '' : `${ready} de ${state.files.length} fotos listas${failed ? `, ${failed} con error` : ''}`
+
+  async function retryAssign() {
+    const cur = latest.current
+    setRetrying(true)
+    let ok = false
+    try {
+      ok = (await cur.onAdd(cur.projectId, unassigned)).ok
+    } catch {
+      ok = false
+    }
+    setRetrying(false)
+    if (ok) {
+      setUnassigned([])
+      setAssignError('')
+      cur.onAssigned()
+    }
+  }
 
   function take(list: FileList | File[] | null) {
     if (!list || list.length === 0) return
@@ -136,16 +157,19 @@ export function BulkUploader({ projectId, deps = browserDeps, onAdd = addPhotosT
             {REASON_MESSAGE[state.stopped.reason]} La cola está detenida: las fotos que faltan no se han subido.
           </p>
           <p className="text-sm text-muted">
-            Libera espacio borrando fotos que no uses, sube el límite en Ajustes de uso o espera al mes siguiente, y
+            Libera espacio borrando fotos que no uses, sube el límite en Resumen o espera al mes siguiente, y
             pulsa «Reintentar» en la foto que falló.
           </p>
           {usage && <UsageMeter usage={usage} />}
         </div>
       )}
       {assignError && (
-        <p role="alert" className="font-mono text-sm text-accent">
-          {assignError}
-        </p>
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="font-mono text-sm text-accent">{assignError}</p>
+          <button type="button" className={btn} disabled={retrying} onClick={() => void retryAssign()}>
+            Reintentar asignación
+          </button>
+        </div>
       )}
 
       {state.files.length > 0 && (

@@ -19,10 +19,11 @@ const btn =
 const ERROR_COPY: Record<string, string> = {
   unauthorized: 'Sesión caducada. Entra de nuevo.',
   forbidden: 'No tienes permiso para hacer esto.',
-  invalid: 'El orden no coincide con las fotos del proyecto. Recarga la página.',
+  invalid: 'No se pudo completar: los datos no son válidos. Recarga la página.',
   'not-found': 'La foto ya no existe. Recarga la página.',
   failed: 'No se pudo guardar. Inténtalo de nuevo.',
 }
+const ORDER_MISMATCH = 'El orden no coincide con las fotos del proyecto. Recarga la página.'
 const copy = (code: string) => ERROR_COPY[code] ?? ERROR_COPY.failed
 
 type Actions = {
@@ -172,7 +173,8 @@ export function PhotoGrid({
     [],
   )
 
-  const fail = (r: { ok: boolean; error?: string }) => setError(r.ok ? '' : copy(r.error ?? 'failed'))
+  const fail = (r: { ok: boolean; error?: string }, order = false) =>
+    setError(r.ok ? '' : order && r.error === 'invalid' ? ORDER_MISMATCH : copy(r.error ?? 'failed'))
 
   /** Envía el orden pendiente ahora, construido con el estado actual (nunca con una lista vieja). */
   async function flushReorder() {
@@ -180,7 +182,7 @@ export function PhotoGrid({
     if (!pending.current) return
     pending.current = false
     const r = await onReorder(projectId, photosRef.current.map((p) => p.photoId))
-    fail(r)
+    fail(r, true)
     if (r.ok) setStatus('Orden guardado')
   }
   function reorder(ids: string[]) {
@@ -207,13 +209,16 @@ export function PhotoGrid({
     })
   }
   function remove(p: ProjectPhoto) {
+    // Sin otros usos, el servidor borra la foto del todo (recupera su espacio): se pide confirmación.
+    const willDelete = !p.usedElsewhere
+    if (willDelete && !confirmFn('Esta foto no se usa en ningún otro sitio: se borrará.')) return
     start(async () => {
       await flushReorder()
       const r = await onRemove(projectId, p.photoId)
       fail(r)
       if (r.ok) {
         setPhotos((list) => list.filter((x) => x.photoId !== p.photoId))
-        setStatus('Foto quitada del proyecto')
+        setStatus(willDelete ? 'Foto borrada' : 'Foto quitada del proyecto')
       }
     })
   }

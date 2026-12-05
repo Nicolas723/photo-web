@@ -5,7 +5,7 @@ import { updateTag } from 'next/cache'
 import { requireAdminAction } from '@/server/auth'
 import {
   createProject,
-  deleteProjectRow,
+  deleteProjectWithPhotos,
   issuesToErrors,
   parseProjectForm,
   projectInputSchema,
@@ -13,6 +13,7 @@ import {
   setProjectOrder,
   updateProject,
 } from '@/server/admin/projects'
+import { r2Storage } from '@/server/media/storage'
 
 /** Valores enviados, para repoblar el formulario (React 19 lo reinicia tras cada envío). */
 export type FormValues = Record<string, string | string[]>
@@ -65,7 +66,7 @@ export async function deleteProject(id: string): Promise<SimpleResult> {
   const auth = await requireAdminAction()
   if (!auth.ok) return { ok: false, error: auth.error }
   if (!idSchema.safeParse(id).success) return { ok: false, error: 'invalid' }
-  if (!(await deleteProjectRow(auth.db, id))) return { ok: false, error: 'failed' }
+  if (!(await deleteProjectWithPhotos(auth.db, r2Storage, id))) return { ok: false, error: 'failed' }
   updateTag('content')
   return { ok: true }
 }

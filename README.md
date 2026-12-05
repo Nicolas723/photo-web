@@ -116,7 +116,7 @@ Los cambios de **Inicio, Tema, Textos y Ajustes** se guardan primero como **borr
 
 ### Límites de uso
 
-El medidor del Resumen avisa cuando te acercas a los topes gratuitos de R2. Al llegar al límite, el panel rechaza las subidas nuevas y te dice qué hacer: borrar fotos que no uses, subir el límite en "Ajustes de uso" o esperar al mes siguiente.
+El medidor del Resumen avisa cuando te acercas a los topes gratuitos de R2. Al llegar al límite, el panel rechaza las subidas nuevas y te dice qué hacer: borrar fotos que no uses, subir el límite en "Resumen" o esperar al mes siguiente.
 
 ### Traducción automática
 

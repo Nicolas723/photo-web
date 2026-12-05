@@ -61,7 +61,7 @@ it('error → mensaje en español y Reintentar; límite de uso detiene la cola',
 })
 
 const photo = (id: string, es: string): ProjectPhoto => ({
-  photoId: id, position: 0, alt: { es }, status: 'ready', width: 10, height: 10, name: `${id}.jpg`, isCover: false,
+  photoId: id, position: 0, alt: { es }, status: 'ready', width: 10, height: 10, name: `${id}.jpg`, isCover: false, usedElsewhere: false,
 })
 
 it('PhotoGrid: avisa de la falta de texto alternativo y guarda al pulsar Guardar', async () => {
@@ -114,4 +114,47 @@ it('PhotoGrid: el aviso de alt desaparece al guardar y el contador se actualiza'
   await userEvent.type(screen.getAllByLabelText('Texto alternativo (es)')[0], 'Hola')
   await userEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0])
   await waitFor(() => expect(screen.queryByText(/sin texto alternativo/)).toBeNull())
+})
+
+it('PhotoGrid: quitar una foto sin otros usos pide confirmar el borrado; si se usa en otro sitio solo la quita', async () => {
+  const onRemove = vi.fn(async () => ({ ok: true as const }))
+  const confirmFn = vi.fn(() => false)
+  const { rerender } = render(<PhotoGrid projectId="p1" photos={[photo('a', 'x')]} mediaBaseUrl="https://m.test" onRemove={onRemove} confirmFn={confirmFn} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Quitar del proyecto' }))
+  expect(confirmFn).toHaveBeenCalledWith('Esta foto no se usa en ningún otro sitio: se borrará.')
+  expect(onRemove).not.toHaveBeenCalled() // cancelado
+  confirmFn.mockReturnValue(true)
+  await userEvent.click(screen.getByRole('button', { name: 'Quitar del proyecto' }))
+  await waitFor(() => expect(onRemove).toHaveBeenCalledWith('p1', 'a'))
+
+  onRemove.mockClear()
+  confirmFn.mockClear()
+  rerender(<PhotoGrid projectId="p1" photos={[{ ...photo('b', 'x'), usedElsewhere: true }]} mediaBaseUrl="https://m.test" onRemove={onRemove} confirmFn={confirmFn} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Quitar del proyecto' }))
+  expect(confirmFn).not.toHaveBeenCalled()
+  await waitFor(() => expect(onRemove).toHaveBeenCalledWith('p1', 'b'))
+})
+
+it('PhotoGrid: un error invalid que no es de orden no dice que el orden no coincide', async () => {
+  const onCover = vi.fn(async () => ({ ok: false as const, error: 'invalid' as const }))
+  render(<PhotoGrid projectId="p1" photos={[photo('a', 'x')]} mediaBaseUrl="https://m.test" onCover={onCover} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Portada' }))
+  const alert = await screen.findByRole('alert')
+  expect(alert).not.toHaveTextContent(/orden/i)
+})
+
+it('si la asignación al proyecto falla, ofrece Reintentar asignación sin volver a subir', async () => {
+  const onAdd = vi.fn()
+  onAdd.mockResolvedValueOnce({ ok: false, error: 'failed' }).mockResolvedValueOnce({ ok: true })
+  const onAssigned = vi.fn()
+  const presign = vi.fn(async () => ({ photoId: 'id-1', uploadUrl: 'u' }))
+  render(
+    <BulkUploader projectId="p1" onAdd={onAdd} onAssigned={onAssigned} deps={{ presign, put: async () => {}, process: async () => ({ ok: true }) }} />,
+  )
+  await userEvent.upload(screen.getByLabelText('Seleccionar fotos'), [jpg('a.jpg')])
+  await userEvent.click(await screen.findByRole('button', { name: 'Reintentar asignación' }))
+  await waitFor(() => expect(onAdd).toHaveBeenNthCalledWith(2, 'p1', ['id-1']))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar asignación' })).toBeNull())
+  expect(onAssigned).toHaveBeenCalledTimes(1)
+  expect(presign).toHaveBeenCalledTimes(1)
 })
