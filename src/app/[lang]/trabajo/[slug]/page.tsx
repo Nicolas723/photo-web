@@ -1,0 +1,50 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { Gallery } from '@/components/gallery/Gallery'
+import { NextProject } from '@/components/project/NextProject'
+import { ProjectCredits } from '@/components/project/ProjectCredits'
+import { ProjectHeader } from '@/components/project/ProjectHeader'
+import { Scene } from '@/components/theme/Scene'
+import { getContentSource } from '@/content/source'
+import { isLocale } from '@/i18n/config'
+import { t } from '@/i18n/localize'
+
+export async function generateStaticParams() {
+  const projects = await getContentSource().getProjects()
+  return projects.map((p) => ({ slug: p.slug }))
+}
+
+export async function generateMetadata({ params }: PageProps<'/[lang]/trabajo/[slug]'>): Promise<Metadata> {
+  const { lang, slug } = await params
+  const locale = isLocale(lang) ? lang : 'es'
+  const project = await getContentSource().getProject(slug)
+  if (!project) return {}
+  return { title: t(project.title, locale), description: t(project.summary, locale) }
+}
+
+export default async function ProjectPage({ params }: PageProps<'/[lang]/trabajo/[slug]'>) {
+  const { lang, slug } = await params
+  const locale = isLocale(lang) ? lang : 'es'
+  const source = getContentSource()
+  const [project, projects] = await Promise.all([source.getProject(slug), source.getProjects()])
+  if (!project) notFound()
+
+  return (
+    <main>
+      <Scene name={project.scene}>
+        <ProjectHeader project={project} locale={locale} />
+        <div className="container-site grid gap-12 py-16 lg:grid-cols-[1fr_3fr]">
+          <ProjectCredits project={project} locale={locale} />
+          <div>
+            <p className="max-w-3xl text-[clamp(1.25rem,2.4vw,2rem)] font-semibold leading-snug tracking-tight">{t(project.summary, locale)}</p>
+            <p className="mt-6 max-w-prose text-muted">{t(project.description, locale)}</p>
+          </div>
+        </div>
+        <div className="container-site pb-24">
+          <Gallery photos={project.photos} settings={project.gallery} locale={locale} />
+        </div>
+      </Scene>
+      <NextProject current={project} projects={projects} locale={locale} />
+    </main>
+  )
+}
