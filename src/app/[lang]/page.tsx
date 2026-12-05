@@ -1,22 +1,15 @@
-import { Scene } from '@/components/theme/Scene'
+import { HomeSections } from '@/components/home/HomeSections'
+import { getContentSource } from '@/content/source'
+import { isLocale } from '@/i18n/config'
 
-export default function Home() {
+export default async function Home({ params }: PageProps<'/[lang]'>) {
+  const { lang } = await params
+  const locale = isLocale(lang) ? lang : 'es'
+  const source = getContentSource()
+  const [sections, projects] = await Promise.all([source.getHomeSections(), source.getProjects()])
   return (
     <main>
-      <Scene name="grafito" className="pb-24 pt-40">
-        <div className="container-site">
-          <p className="font-mono text-xs tracking-widest text-muted">EVT / 2026 / SANTIAGO / 48 FOTOS</p>
-          <h1 tabIndex={-1} className="display outline-none mt-4 text-[clamp(3rem,12vw,9rem)]">La noche de M&amp;J</h1>
-          <p className="mt-6 max-w-prose text-muted">Escena Grafito — eventos e inspiración.</p>
-        </div>
-      </Scene>
-      <Scene name="papel" className="py-24">
-        <div className="container-site">
-          <p className="font-mono text-xs tracking-widest text-accent">ARQ / 2026 / VALPARAÍSO</p>
-          <h2 className="display mt-4 text-[clamp(3rem,10vw,7.5rem)]">Casa Ladera.</h2>
-          <p className="mt-6 max-w-prose text-muted">Escena Papel — arquitectura.</p>
-        </div>
-      </Scene>
+      <HomeSections sections={sections} projects={projects} locale={locale} />
     </main>
   )
 }

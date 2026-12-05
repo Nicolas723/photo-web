@@ -11,6 +11,7 @@ type Props = {
   delay?: number
   as?: ElementType
   className?: string
+  tabIndex?: number
   children: ReactNode
 }
 
@@ -18,7 +19,7 @@ type Props = {
  * Entrada al hacer scroll. El estado oculto solo se aplica tras montar (sin JS el contenido es visible)
  * y nunca con movimiento reducido. Para `lines`, cada línea va en `<span data-line><span>…</span></span>`.
  */
-export function Reveal({ kind, delay = 0, as: Tag = 'div', className, children }: Props) {
+export function Reveal({ kind, delay = 0, as: Tag = 'div', className, tabIndex, children }: Props) {
   const ref = useRef<HTMLElement>(null)
   const { scale } = useMotion()
 
@@ -42,7 +43,7 @@ export function Reveal({ kind, delay = 0, as: Tag = 'div', className, children }
   }, [kind, delay, scale])
 
   return (
-    <Tag ref={ref} data-reveal={kind} className={className}>
+    <Tag ref={ref} data-reveal={kind} className={className} tabIndex={tabIndex}>
       {children}
     </Tag>
   )
@@ -54,9 +55,13 @@ export function Lines({ lines }: { lines: string[] }) {
     <>
       {lines.map((line, i) => (
         <span key={i} data-line className="block overflow-hidden pb-[0.06em]">
-          <span className="block">{line}</span>
+          <span className="block">
+            {line}
+            {i < lines.length - 1 ? ' ' : ''}
+          </span>
         </span>
       ))}
     </>
   )
 }
+

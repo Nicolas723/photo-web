@@ -8,7 +8,7 @@ export const seedHomeSections: HomeSection[] = [
     scene: 'grafito',
     style: 'collage',
     kicker: { es: 'Eventos · Arquitectura · Inspiración', en: 'Events · Architecture · Inspiration' },
-    title: { es: 'Espacio, luz y tiempo.', en: 'Space, light and time.' },
+    title: { es: 'Espacio, luz\ny tiempo.', en: 'Space, light\nand time.' },
     photos: [
       samplePhoto(1, { es: 'Pareja bailando a contraluz', en: 'Couple dancing against the light' }),
       samplePhoto(13, { es: 'Muro de hormigón con luz rasante', en: 'Concrete wall in raking light' }),
@@ -60,7 +60,7 @@ export const seedHomeSections: HomeSection[] = [
     id: 'cta',
     type: 'cta',
     scene: 'grafito',
-    title: { es: '¿Tienes una fecha o un edificio?', en: 'Got a date or a building?' },
+    title: { es: '¿Tienes una fecha\no un edificio?', en: 'Got a date\nor a building?' },
     label: { es: 'Iniciar un proyecto', en: 'Start a project' },
   },
 ]
