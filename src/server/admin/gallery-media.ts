@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { MediaProcessingError, processPhoto } from '@/server/media/process'
 import type { MediaStorage } from '@/server/media/storage'
 import { recordWriteOps } from '@/server/media/usage'
-import { parseWatermark } from '@/server/media/watermark'
+import { parseWatermark, watermarkHash } from '@/server/media/watermark'
 
 export type RegenerateResult =
   | { status: 200; written: number }
@@ -37,11 +37,15 @@ export async function regenerateGalleryPreviews(
     const row = photo.data as { original_key: string; mime: string; kind: string; status: string } | null
     if (!row || row.kind !== 'gallery' || row.status !== 'ready') return { status: 404, error: 'not-found' }
 
+    const watermark = parseWatermark((gallery.data as { watermark: unknown }).watermark)
     const result = await processPhoto({ photoId, originalKey: row.original_key, mime: row.mime }, storage, {
       target: 'gallery',
-      watermark: parseWatermark((gallery.data as { watermark: unknown }).watermark),
+      watermark,
       previewsOnly: true,
     })
+    // La huella se guarda tras escribir las previsualizaciones: si algo falla antes, la foto sigue desactualizada.
+    const stamp = await db.from('gallery_photos').update({ preview_wm: watermarkHash(watermark) }).eq('gallery_id', galleryId).eq('photo_id', photoId)
+    if (stamp.error) throw new Error('no se pudo guardar la huella de la marca')
     const written = result.privateKeys.length
     await recordWriteOps(db, written)
     return { status: 200, written }

@@ -55,7 +55,22 @@ function fakeDb() {
   }
   return {
     from: table,
-    rpc: async (fn: string, args: unknown) => (st.writes('rpc', fn, args), st.rpcCalls.push({ fn, args }), { error: null }),
+    rpc: async (fn: string, args: unknown) => {
+      st.writes('rpc', fn, args)
+      st.rpcCalls.push({ fn, args })
+      if (fn === 'delete_gallery_photos') {
+        // Réplica de la RPC SQL: desenlaza y borra las filas `gallery` sin otras referencias.
+        const g = (args as { p_gallery: string }).p_gallery
+        const ids = (st.tables.gallery_photos ?? []).filter((r) => r.gallery_id === g).map((r) => r.photo_id)
+        st.tables.gallery_photos = (st.tables.gallery_photos ?? []).filter((r) => r.gallery_id !== g)
+        const used = (id: unknown) =>
+          (st.tables.gallery_photos ?? []).some((r) => r.photo_id === id) || (st.tables.project_photos ?? []).some((r) => r.photo_id === id)
+        const gone = (st.tables.photos ?? []).filter((p) => ids.includes(p.id) && p.kind === 'gallery' && !used(p.id))
+        st.tables.photos = (st.tables.photos ?? []).filter((p) => !gone.includes(p))
+        return { data: gone.map((p) => ({ out_id: p.id, out_key: p.original_key, out_kind: p.kind })), error: null }
+      }
+      return { data: [], error: null }
+    },
   }
 }
 
@@ -63,6 +78,8 @@ vi.mock('@/server/auth', () => ({
   requireAdminAction: async () => (st.auth.ok ? { ok: true, userId: 'u1', db: fakeDb() } : st.auth),
 }))
 const storageDelete = vi.fn(async () => {})
+const processPhoto = vi.fn(async () => ({ privateKeys: ['g/x/960.webp'], publicKeys: [] }))
+vi.mock('@/server/media/process', async (orig) => ({ ...(await orig<typeof import('@/server/media/process')>()), processPhoto }))
 vi.mock('@/server/media/storage', () => ({ r2Storage: { delete: storageDelete, get: vi.fn(), put: vi.fn() } }))
 
 const G = '3f0c1c9e-0b5a-4f43-9d3b-1f6a2f1c9a11'
@@ -269,5 +286,48 @@ describe('fotos de galería y portafolio', () => {
     expect(ok.status).toBe(200)
     expect(st.tables.gallery_photos).toHaveLength(2)
     vi.doUnmock('@/server/media/usage')
+  })
+})
+
+describe('previsualizaciones desactualizadas', () => {
+  const wmA = { enabled: true, text: 'A', opacity: 0.3, position: 'center' }
+  const wmB = { enabled: true, text: 'B', opacity: 0.3, position: 'center' }
+  const link = (photo_id: string, preview_wm: string | null, status = 'ready') => ({ photo_id, preview_wm, photos: { status } })
+
+  it('cuenta las listas cuya huella difiere de la marca actual (o falta); ignora pendientes', async () => {
+    const { stalePhotoIds } = await import('@/server/admin/galleries')
+    const { watermarkHash } = await import('@/server/media/watermark')
+    const a = watermarkHash(wmA as never)
+    expect(a).toHaveLength(16)
+    expect(a).not.toBe(watermarkHash(wmB as never))
+    expect(watermarkHash({ enabled: false })).not.toBe(a)
+    const links = [link('ok', a), link('viejo', watermarkHash(wmB as never)), link('sin', null), link('pend', null, 'pending')]
+    expect(stalePhotoIds(wmA, links)).toEqual(['viejo', 'sin'])
+    expect(stalePhotoIds(wmB, links)).toEqual(['ok', 'sin'])
+    expect(stalePhotoIds({ enabled: 'x' }, links)).toEqual(['ok', 'viejo', 'sin']) // marca inválida: todo desactualizado
+  })
+
+  it('regenerar escribe la huella de la marca vigente', async () => {
+    const { regenerateGalleryPreviews } = await import('@/server/admin/gallery-media')
+    const { watermarkHash } = await import('@/server/media/watermark')
+    st.tables.galleries = [{ id: G, watermark: wmA }]
+    st.tables.gallery_photos = [{ gallery_id: G, photo_id: P1, preview_wm: null }]
+    st.tables.photos = [{ id: P1, original_key: 'o', mime: 'image/jpeg', kind: 'gallery', status: 'ready' }]
+    const r = await regenerateGalleryPreviews(fakeDb() as never, { delete: vi.fn() } as never, G, P1)
+    expect(r.status).toBe(200)
+    expect(st.tables.gallery_photos[0].preview_wm).toBe(watermarkHash(wmA as never))
+  })
+})
+
+describe('caducidad en la zona de la fotógrafa', () => {
+  it('2030-01-31 ida y vuelta, fin de día en Bogotá', async () => {
+    const { expiresAtFromDate, dateFromExpiresAt } = await import('@/server/admin/galleries')
+    expect(expiresAtFromDate('2030-01-31')).toBe('2030-01-31T23:59:59.999-05:00')
+    expect(new Date(expiresAtFromDate('2030-01-31')!).toISOString()).toBe('2030-02-01T04:59:59.999Z')
+    expect(dateFromExpiresAt('2030-02-01T04:59:59.999Z')).toBe('2030-01-31')
+    expect(dateFromExpiresAt('2030-01-31T23:59:59.999+00:00')).toBe('2030-01-31')
+    expect(dateFromExpiresAt(expiresAtFromDate('2030-01-31'))).toBe('2030-01-31')
+    expect(expiresAtFromDate(null)).toBeNull()
+    expect(dateFromExpiresAt(null)).toBeNull()
   })
 })

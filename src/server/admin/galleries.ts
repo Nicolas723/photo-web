@@ -2,15 +2,15 @@ import 'server-only'
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { VIEW_IDS, type ViewId } from '@/content/model'
-import { ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
+import { ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, MAX_PASSWORD, MIN_PASSWORD, SITE_TIMEZONE, type DownloadFormat } from '@/lib/admin/gallery-constants'
 import { deleteUnusedPhotos, photoReferencesFor } from '@/server/admin/photo-refs'
-import type { ProjectPhoto } from '@/server/admin/project-photos'
+import { photoObjectKeys, type ProjectPhoto } from '@/server/admin/project-photos'
 import { generateAccessCode, hashPassword } from '@/server/galleries/password'
 import { generateToken } from '@/server/galleries/token'
 import type { MediaStorage } from '@/server/media/storage'
-import { parseWatermark, type Watermark } from '@/server/media/watermark'
+import { normalizeWatermark, parseWatermark, watermarkHash, type Watermark } from '@/server/media/watermark'
 
-export { ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, DOWNLOAD_LABEL, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
+export { SITE_TIMEZONE, ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, DOWNLOAD_LABEL, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
 
 const viewId = z.enum(VIEW_IDS as [ViewId, ...ViewId[]])
 
@@ -105,13 +105,16 @@ export function galleryIssuesToErrors(error: z.ZodError): Record<string, string>
   return errors
 }
 
-/** La fecha de caducidad es el final de ese día (UTC). */
-const expiresAt = (d: string | null) => (d ? `${d}T23:59:59.999Z` : null)
+/** La caducidad es el final de ese día en la zona de la fotógrafa (Colombia: UTC-5 todo el año). */
+export const expiresAtFromDate = (d: string | null) => (d ? `${d}T23:59:59.999-05:00` : null)
+const dayInZone = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+/** Inversa de `expiresAtFromDate`: el día (AAAA-MM-DD) de un instante, en la zona de la fotógrafa. */
+export const dateFromExpiresAt = (iso: string | null) => (iso ? dayInZone.format(new Date(iso)) : null)
 
 function toRow(input: GalleryInput) {
   return {
     client_name: input.clientName,
-    expires_at: expiresAt(input.expiresOn),
+    expires_at: expiresAtFromDate(input.expiresOn),
     published: input.published,
     locale: input.locale,
     watermark: toWatermark(input.watermark),
@@ -122,6 +125,27 @@ function toRow(input: GalleryInput) {
 
 // ---- Lectura --------------------------------------------------------------------
 
+/** Huella de la marca actual; una marca inválida no coincide con ninguna previsualización (todas desactualizadas). */
+function currentHash(raw: unknown): string {
+  try {
+    return watermarkHash(parseWatermark(raw))
+  } catch {
+    return 'invalid'
+  }
+}
+
+type LinkRow = { photo_id: string; preview_wm: string | null; photos: { status: string } | { status: string }[] | null }
+const statusOf = (r: LinkRow) => (Array.isArray(r.photos) ? r.photos[0]?.status : r.photos?.status)
+
+/**
+ * Fotos listas cuya previsualización se generó con otra marca de agua que la actual
+ * (`preview_wm` distinto de la huella vigente, o sin huella). Las pendientes se procesarán con la marca vigente.
+ */
+export function stalePhotoIds(watermarkRaw: unknown, links: LinkRow[]): string[] {
+  const hash = currentHash(watermarkRaw)
+  return links.filter((l) => statusOf(l) === 'ready' && l.preview_wm !== hash).map((l) => l.photo_id)
+}
+
 export type AdminGalleryListItem = {
   id: string
   clientName: string
@@ -129,21 +153,24 @@ export type AdminGalleryListItem = {
   published: boolean
   expired: boolean
   photoCount: number
+  staleCount: number
 }
 
 export async function listGalleries(db: SupabaseClient): Promise<AdminGalleryListItem[]> {
   const { data, error } = await db
     .from('galleries')
-    .select('id, client_name, expires_at, published, gallery_photos(count)')
+    .select('id, client_name, expires_at, published, watermark, gallery_photos(photo_id, preview_wm, photos(status))')
     .order('created_at', { ascending: false })
   if (error) throw new Error('No se pudieron leer las galerías')
-  return ((data ?? []) as unknown as { id: string; client_name: string; expires_at: string | null; published: boolean; gallery_photos: { count: number }[] }[]).map((r) => ({
+  type R = { id: string; client_name: string; expires_at: string | null; published: boolean; watermark: unknown; gallery_photos: LinkRow[] | null }
+  return ((data ?? []) as unknown as R[]).map((r) => ({
     id: r.id,
     clientName: r.client_name,
     expiresAt: r.expires_at,
     published: r.published,
     expired: !!r.expires_at && new Date(r.expires_at).getTime() < Date.now(),
-    photoCount: r.gallery_photos?.[0]?.count ?? 0,
+    photoCount: r.gallery_photos?.length ?? 0,
+    staleCount: stalePhotoIds(r.watermark, r.gallery_photos ?? []).length,
   }))
 }
 
@@ -158,20 +185,23 @@ export type AdminGallery = {
   gallery: { defaultView: ViewId; enabledViews: ViewId[] }
   downloadFormats: DownloadFormat[]
   photoCount: number
+  /** Ids de fotos listas con la previsualización desactualizada respecto a la marca actual. */
+  stalePhotoIds: string[]
+  staleCount: number
 }
 
 /** Nunca devuelve `password_hash`. */
 export async function getGallery(db: SupabaseClient, id: string): Promise<AdminGallery | null> {
   const { data, error } = await db
     .from('galleries')
-    .select('id, token, client_name, expires_at, published, locale, watermark, gallery, download_formats, gallery_photos(count)')
+    .select('id, token, client_name, expires_at, published, locale, watermark, gallery, download_formats, gallery_photos(photo_id, preview_wm, photos(status))')
     .eq('id', id)
     .maybeSingle()
   if (error) throw new Error('No se pudo leer la galería')
   if (!data) return null
   const r = data as unknown as {
     id: string; token: string; client_name: string; expires_at: string | null; published: boolean; locale: 'es' | 'en'
-    watermark: unknown; gallery: AdminGallery['gallery']; download_formats: DownloadFormat[]; gallery_photos: { count: number }[]
+    watermark: unknown; gallery: AdminGallery['gallery']; download_formats: DownloadFormat[]; gallery_photos: LinkRow[] | null
   }
   let watermark: Watermark = { enabled: false }
   try {
@@ -179,17 +209,20 @@ export async function getGallery(db: SupabaseClient, id: string): Promise<AdminG
   } catch {
     // valor inválido guardado: el formulario lo muestra sin marca y al guardar se corrige
   }
+  const stale = stalePhotoIds(r.watermark, r.gallery_photos ?? [])
   return {
     id: r.id,
     token: r.token,
     clientName: r.client_name,
-    expiresOn: r.expires_at ? r.expires_at.slice(0, 10) : null,
+    expiresOn: dateFromExpiresAt(r.expires_at),
     published: r.published,
     locale: r.locale,
     watermark,
     gallery: r.gallery,
     downloadFormats: r.download_formats,
-    photoCount: r.gallery_photos?.[0]?.count ?? 0,
+    photoCount: r.gallery_photos?.length ?? 0,
+    stalePhotoIds: stale,
+    staleCount: stale.length,
   }
 }
 
@@ -256,8 +289,7 @@ export async function updateGallery(db: SupabaseClient, id: string, input: Galle
 
 function normalizeWm(v: unknown): unknown {
   try {
-    const w = parseWatermark(v)
-    return w.enabled ? { enabled: true, text: w.text, opacity: w.opacity, position: w.position } : { enabled: false }
+    return normalizeWatermark(parseWatermark(v))
   } catch {
     return { invalid: true }
   }
@@ -298,8 +330,9 @@ export async function removeGalleryPhoto(
   if (del.error) return { ok: false, code: 'failed' }
   try {
     await deleteExclusiveGalleryPhotos(db, storage, [photoId])
-  } catch {
-    // la foto queda sin enlace; se podrá limpiar más tarde
+  } catch (e) {
+    // La foto ya no está en la galería; si no se pudo borrar, queda sin enlace y se registra para limpiarla.
+    console.error(`[galerias] galería ${galleryId}: no se pudo borrar la foto ${photoId}`, e instanceof Error ? e.message : e)
   }
   return { ok: true }
 }
@@ -318,28 +351,44 @@ async function deleteExclusiveGalleryPhotos(db: SupabaseClient, storage: MediaSt
   return (await deleteUnusedPhotos(db, storage, exclusive, { exceptGalleryId })).length
 }
 
+const R2_BATCH_PHOTOS = 200
+
 /**
- * Borra la galería: primero sus enlaces y sus fotos exclusivas (fila y objetos R2; las compartidas con otros
- * proyectos, galerías o el inicio se conservan), y después la fila de la galería (el cascade se lleva visitantes,
- * favoritas y eventos). Devuelve `null` si falla algo antes de borrar la galería.
+ * Borra la galería. Primero, en una sola transacción (RPC `delete_gallery_photos`), desenlaza sus fotos y borra
+ * las filas `gallery` que nada más referencia (otras galerías, proyectos, portadas, inicio/sobre mí); después
+ * borra sus objetos de R2 por lotes (un lote que falla se registra con los ids y se sigue con el resto);
+ * por último la fila de la galería (el cascade se lleva visitantes, favoritas y eventos).
+ * Devuelve `null` si falla antes de borrar la galería.
  */
 export async function deleteGalleryWithPhotos(db: SupabaseClient, storage: MediaStorage, id: string): Promise<{ photosDeleted: number } | null> {
-  const links = await db.from('gallery_photos').select('photo_id').eq('gallery_id', id)
-  if (links.error) return null
-  const ids = (links.data ?? []).map((r: { photo_id: string }) => r.photo_id)
-  const unlink = await db.from('gallery_photos').delete().eq('gallery_id', id)
-  if (unlink.error) return null
-  let photosDeleted = 0
-  try {
-    photosDeleted = await deleteExclusiveGalleryPhotos(db, storage, ids, id)
-  } catch (e) {
-    console.error(`[galerias] galería ${id}: no se pudieron borrar sus fotos`, e instanceof Error ? e.message : e)
-    return null
+  const rpc = await db.rpc('delete_gallery_photos', { p_gallery: id })
+  if (rpc.error) return null
+  const photos = ((rpc.data ?? []) as { out_id: string; out_key: string; out_kind: 'portfolio' | 'gallery' }[]).map((r) => ({
+    id: r.out_id,
+    original_key: r.out_key,
+    kind: r.out_kind,
+  }))
+  for (let i = 0; i < photos.length; i += R2_BATCH_PHOTOS) {
+    const batch = photos.slice(i, i + R2_BATCH_PHOTOS)
+    const keys: { public: string[]; private: string[] } = { public: [], private: [] }
+    for (const p of batch) {
+      const k = photoObjectKeys(p)
+      keys.public.push(...k.public)
+      keys.private.push(...k.private)
+    }
+    for (const bucket of ['public', 'private'] as const) {
+      if (keys[bucket].length === 0) continue
+      try {
+        await storage.delete(bucket, keys[bucket])
+      } catch (e) {
+        console.error(`[galerias] galería ${id}: objetos huérfanos en R2 (${bucket}) de las fotos ${batch.map((p) => p.id).join(', ')}`, e instanceof Error ? e.message : e)
+      }
+    }
   }
   const del = await db.from('galleries').delete().eq('id', id)
   if (del.error) return null
-  console.info(`[galerias] galería ${id} borrada; fotos borradas: ${photosDeleted} de ${ids.length}`)
-  return { photosDeleted }
+  console.info(`[galerias] galería ${id} borrada; fotos borradas: ${photos.length}`)
+  return { photosDeleted: photos.length }
 }
 
 // ---- Actividad ------------------------------------------------------------------
@@ -358,7 +407,7 @@ export type GalleryActivityData = {
 export async function getGalleryActivity(db: SupabaseClient, galleryId: string, page: number): Promise<GalleryActivityData> {
   const p = Number.isInteger(page) && page >= 1 ? page : 1
   const from = (p - 1) * ACTIVITY_PAGE_SIZE
-  const [events, visitors] = await Promise.all([
+  const [events, favs] = await Promise.all([
     db
       .from('gallery_events')
       .select('id, kind, visitor_id, photo_ids, format, created_at', { count: 'exact' })
@@ -367,24 +416,20 @@ export async function getGalleryActivity(db: SupabaseClient, galleryId: string, 
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + ACTIVITY_PAGE_SIZE - 1),
-    db.from('gallery_visitors').select('id, name').eq('gallery_id', galleryId).order('created_at'),
+    // Agregado en la base: sin el tope de 1000 filas de una lectura normal.
+    db.rpc('gallery_favorite_counts', { p_gallery: galleryId }),
   ])
-  if (events.error || visitors.error) throw new Error('No se pudo leer la actividad')
-  const names = new Map((visitors.data as { id: string; name: string }[]).map((v) => [v.id, v.name]))
-  const visitorIds = [...names.keys()]
-  const favs = visitorIds.length
-    ? await db.from('gallery_favorites').select('visitor_id, photo_id').in('visitor_id', visitorIds)
-    : { data: [], error: null }
-  if (favs.error) throw new Error('No se pudo leer la actividad')
-  const counts = new Map<string, number>()
-  const union = new Set<string>()
-  for (const f of (favs.data ?? []) as { visitor_id: string; photo_id: string }[]) {
-    counts.set(f.visitor_id, (counts.get(f.visitor_id) ?? 0) + 1)
-    union.add(f.photo_id)
-  }
+  if (events.error || favs.error) throw new Error('No se pudo leer la actividad')
   type Ev = { id: number; kind: 'access' | 'download'; visitor_id: string | null; photo_ids: string[]; format: string | null; created_at: string }
+  const rows = (events.data ?? []) as Ev[]
+  // Solo los nombres de quienes aparecen en esta página.
+  const visitorIds = [...new Set(rows.map((e) => e.visitor_id).filter((v): v is string => !!v))]
+  const visitors = visitorIds.length ? await db.from('gallery_visitors').select('id, name').in('id', visitorIds) : { data: [], error: null }
+  if (visitors.error) throw new Error('No se pudo leer la actividad')
+  const names = new Map(((visitors.data ?? []) as { id: string; name: string }[]).map((v) => [v.id, v.name]))
+  const counts = (favs.data ?? []) as { out_name: string; out_count: number | string; out_union: number | string }[]
   return {
-    events: ((events.data ?? []) as Ev[]).map((e) => ({
+    events: rows.map((e) => ({
       id: e.id,
       kind: e.kind,
       at: e.created_at,
@@ -395,7 +440,7 @@ export async function getGalleryActivity(db: SupabaseClient, galleryId: string, 
     total: events.count ?? 0,
     page: p,
     pageSize: ACTIVITY_PAGE_SIZE,
-    favorites: [...counts].map(([id, count]) => ({ name: names.get(id) ?? '', count })).sort((a, b) => b.count - a.count),
-    favoriteUnion: union.size,
+    favorites: counts.map((r) => ({ name: r.out_name, count: Number(r.out_count) })),
+    favoriteUnion: counts.length ? Number(counts[0].out_union) : 0,
   }
 }

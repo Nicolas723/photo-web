@@ -9,3 +9,6 @@ export const DOWNLOAD_LABEL: Record<DownloadFormat, string> = {
   full: 'Alta calidad (JPG)',
   web: 'Web (JPG)',
 }
+
+/** Zona horaria de la fotógrafa (Colombia, sin horario de verano): caducidades y fechas del panel. */
+export const SITE_TIMEZONE = 'America/Bogota'

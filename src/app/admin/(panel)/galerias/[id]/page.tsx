@@ -9,6 +9,7 @@ import { GalleryActivity } from '@/components/admin/GalleryActivity'
 import { GalleryLink, ResetPassword } from '@/components/admin/GalleryAccess'
 import { GalleryForm } from '@/components/admin/GalleryForm'
 import { PhotoGrid } from '@/components/admin/PhotoGrid'
+import { RegeneratePreviews } from '@/components/admin/RegeneratePreviews'
 import { getAdminDb } from '@/server/admin/dal'
 import { getGallery, getGalleryActivity, listGalleryPhotos } from '@/server/admin/galleries'
 import { siteOrigin } from '@/server/admin/origin'
@@ -40,15 +41,14 @@ async function Edit({ params, searchParams }: { params: Promise<{ id: string }>;
 
   let body: React.ReactNode
   if (tab === 'datos') {
-    const [photos, origin] = await Promise.all([listGalleryPhotos(db, id), siteOrigin()])
-    const readyIds = photos.filter((p) => p.status === 'ready').map((p) => p.photoId)
+    const origin = await siteOrigin()
     body = (
       <div className="grid gap-10">
         <div className="grid max-w-3xl gap-6">
           <GalleryLink origin={origin} token={gallery.token} />
           <ResetPassword galleryId={id} />
         </div>
-        <GalleryForm gallery={gallery} action={saveGallery} photoIds={readyIds} />
+        <GalleryForm gallery={gallery} action={saveGallery} />
         <DeleteGallery galleryId={id} clientName={gallery.clientName} />
       </div>
     )
@@ -108,6 +108,7 @@ async function Edit({ params, searchParams }: { params: Promise<{ id: string }>;
           ),
         )}
       </nav>
+      <RegeneratePreviews galleryId={id} photoIds={gallery.stalePhotoIds} />
       {body}
     </>
   )

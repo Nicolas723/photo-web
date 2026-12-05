@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse as parseFont, type Font } from 'opentype.js'
@@ -34,6 +35,16 @@ export function parseWatermark(value: unknown): Watermark {
   const r = watermarkSchema.safeParse(value)
   if (!r.success) throw new InvalidWatermarkError()
   return r.data
+}
+
+/** Forma canónica de la marca (sin campos sobrantes): base de la huella de las previsualizaciones. */
+export function normalizeWatermark(w: Watermark): unknown {
+  return w.enabled ? { enabled: true, text: w.text, opacity: w.opacity, position: w.position } : { enabled: false }
+}
+
+/** Huella (sha256 truncado) de la marca normalizada: se guarda en `gallery_photos.preview_wm`. */
+export function watermarkHash(w: Watermark): string {
+  return createHash('sha256').update(JSON.stringify(normalizeWatermark(w))).digest('hex').slice(0, 16)
 }
 
 /** Defensa en profundidad: aunque el esquema ya las rechaza, se quitan los caracteres de control. */

@@ -1,7 +1,8 @@
 import Link from 'next/link'
+import { SITE_TIMEZONE } from '@/lib/admin/gallery-constants'
 import type { GalleryActivityData } from '@/server/admin/galleries'
 
-const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' })
+const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: SITE_TIMEZONE })
 const KIND = { access: 'Acceso', download: 'Descarga' } as const
 const FORMAT = { original: 'Original', full: 'Alta calidad', web: 'Web' } as Record<string, string>
 

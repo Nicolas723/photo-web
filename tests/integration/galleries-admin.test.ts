@@ -125,7 +125,7 @@ describe.skipIf(!env)('galerías en el panel (cliente admin)', () => {
       const p1 = await getGalleryActivity(admin, galleryId, 1)
       expect(p1.events).toHaveLength(50)
       expect(p1.total).toBe(56) // los eventos de favorita no se listan
-      expect(p1.favorites).toEqual([{ name: 'María', count: 2 }, { name: 'Juan', count: 1 }])
+      expect(p1.favorites).toEqual([{ name: 'María', count: 2 }, { name: 'Juan', count: 1 }]) // RPC gallery_favorite_counts
       expect(p1.favoriteUnion).toBe(2)
       const p2 = await getGalleryActivity(admin, galleryId, 2)
       expect(p2.events).toHaveLength(6)
@@ -133,6 +133,73 @@ describe.skipIf(!env)('galerías en el panel (cliente admin)', () => {
     } finally {
       if (galleryId) await admin.from('galleries').delete().eq('id', galleryId)
       if (photoIds.length) await admin.from('photos').delete().in('id', photoIds)
+    }
+  })
+
+  it('RPC delete_gallery_photos: conserva compartidas (proyecto, otra galería, portada, inicio) y borra exclusivas', async () => {
+    const { admin } = env!
+    const tag = randomUUID().slice(0, 8)
+    const mk = async (n: string) => {
+      const r = await admin.from('photos').insert({ ...photoRow(`test/${tag}-${n}`, 'ready'), kind: 'gallery' }).select('id').single()
+      return r.data!.id as string
+    }
+    const [excl, inProj, inOther, cover] = [await mk('e'), await mk('p'), await mk('o'), await mk('c')]
+    const all = [excl, inProj, inOther, cover]
+    const g1 = await createGallery(admin, input(`Del ${tag}`))
+    const g2 = await createGallery(admin, input(`Del2 ${tag}`))
+    if (!g1.ok || !g2.ok) throw new Error('no se crearon')
+    let projectId = ''
+    try {
+      await admin.from('gallery_photos').insert(all.map((photo_id, position) => ({ gallery_id: g1.id, photo_id, position })))
+      await admin.from('gallery_photos').insert({ gallery_id: g2.id, photo_id: inOther, position: 0 })
+      const proj = await admin
+        .from('projects')
+        .insert({ slug: `test-${tag}`, title: { es: 'T' }, category: 'eventos', scene: 'grafito', summary: { es: 'r' }, description: { es: 'd' }, year: 2026, gallery: [], published: false, cover_photo_id: cover })
+        .select('id')
+        .single()
+      projectId = proj.data!.id as string
+      await admin.from('project_photos').insert({ project_id: projectId, photo_id: inProj, position: 0, alt: { es: '' } })
+
+      const r = await admin.rpc('delete_gallery_photos', { p_gallery: g1.id })
+      expect(r.error).toBeNull()
+      const rows = r.data as { out_id: string; out_key: string; out_kind: string }[]
+      expect(rows.map((x) => x.out_id)).toEqual([excl])
+      expect(rows[0].out_kind).toBe('gallery')
+      expect((await admin.from('gallery_photos').select('photo_id').eq('gallery_id', g1.id)).data).toHaveLength(0)
+      const left = await admin.from('photos').select('id').in('id', all)
+      expect((left.data ?? []).map((x) => x.id).sort()).toEqual([inProj, inOther, cover].sort())
+      // anon y authenticated no pueden llamarla
+      expect((await env!.anon.rpc('delete_gallery_photos', { p_gallery: g1.id })).error).not.toBeNull()
+    } finally {
+      if (projectId) {
+        await admin.from('project_photos').delete().eq('project_id', projectId)
+        await admin.from('projects').delete().eq('id', projectId)
+      }
+      await admin.from('galleries').delete().in('id', [g1.id, g2.id])
+      await admin.from('photos').delete().in('id', all)
+    }
+  })
+
+  it('persistencia de preview_wm y cálculo de fotos desactualizadas', async () => {
+    const { admin } = env!
+    const tag = randomUUID().slice(0, 8)
+    const photo = await admin.from('photos').insert({ ...photoRow(`test/${tag}-w`, 'ready'), kind: 'gallery' }).select('id').single()
+    const pid = photo.data!.id as string
+    const created = await createGallery(admin, input(`Wm ${tag}`))
+    if (!created.ok) throw new Error('no se creó')
+    try {
+      await admin.from('gallery_photos').insert({ gallery_id: created.id, photo_id: pid, position: 0 })
+      expect((await getGallery(admin, created.id))?.staleCount).toBe(1) // sin huella
+      const { watermarkHash } = await import('@/server/media/watermark')
+      await admin.from('gallery_photos').update({ preview_wm: watermarkHash({ enabled: false }) }).eq('photo_id', pid)
+      expect((await getGallery(admin, created.id))?.staleCount).toBe(0)
+      await updateGallery(admin, created.id, input(`Wm ${tag}`, { watermark: { enabled: true, text: 'X', opacityPct: 30, position: 'center' } }))
+      const g = await getGallery(admin, created.id)
+      expect(g?.stalePhotoIds).toEqual([pid])
+      expect((await listGalleries(admin)).find((x) => x.id === created.id)?.staleCount).toBe(1)
+    } finally {
+      await admin.from('galleries').delete().eq('id', created.id)
+      await admin.from('photos').delete().eq('id', pid)
     }
   })
 })

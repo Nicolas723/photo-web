@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { PhotoRow } from '../db/types'
 import { originalKey } from './keys'
 import { MediaProcessingError, processPhoto } from './process'
-import { InvalidWatermarkError, parseWatermark, type Watermark } from './watermark'
+import { InvalidWatermarkError, parseWatermark, watermarkHash, type Watermark } from './watermark'
 import type { MediaStorage } from './storage'
 import { checkUploadAllowed, getUsage, recordWriteOps, type UsageSnapshot } from './usage'
 
@@ -214,6 +214,11 @@ export async function processUpload(
       .select()
       .single()
     if (error) throw new Error(error.message)
+    if (gallery) {
+      // Huella de la marca con la que se generó la previsualización (para detectar las desactualizadas).
+      const stamp = await db.from('gallery_photos').update({ preview_wm: watermarkHash(watermark!) }).eq('photo_id', photoId)
+      if (stamp.error) throw new Error(stamp.error.message)
+    }
     // Cada archivo escrito en R2 es una operación de escritura.
     await recordWriteOps(db, result.publicKeys.length + result.privateKeys.length)
     return { status: 200, photo: photo as PhotoRow }

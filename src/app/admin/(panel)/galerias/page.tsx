@@ -1,11 +1,12 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { connection } from 'next/server'
+import { SITE_TIMEZONE } from '@/lib/admin/gallery-constants'
 import { getAdminDb } from '@/server/admin/dal'
 import { listGalleries } from '@/server/admin/galleries'
 import { hasBackend } from '@/server/env'
 
-const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'Europe/Madrid' })
+const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: SITE_TIMEZONE })
 
 async function Galleries() {
   await connection()
@@ -37,7 +38,10 @@ async function Galleries() {
                 {g.photoCount}/{limit} fotos
               </span>
               <span className="font-mono text-sm text-muted">{g.expiresAt ? `Caduca ${fmt.format(new Date(g.expiresAt))}` : 'Sin caducidad'}</span>
-              <span className="font-mono text-xs uppercase tracking-widest">{status}</span>
+              <span className="font-mono text-xs uppercase tracking-widest">
+                {status}
+                {g.staleCount > 0 && <span className="mt-1 block normal-case tracking-normal text-accent">Previsualizaciones desactualizadas</span>}
+              </span>
             </Link>
           </li>
         )

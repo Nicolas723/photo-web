@@ -7,7 +7,6 @@ import type { SaveGalleryState } from '@/app/admin/(panel)/galerias/actions'
 import { DOWNLOAD_FORMATS, DOWNLOAD_LABEL, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
 import type { AdminGallery } from '@/server/admin/galleries'
 import { AccessCodeDialog } from './GalleryAccess'
-import { RegeneratePreviews } from './RegeneratePreviews'
 
 const field =
   'w-full border-b border-line bg-transparent py-2 text-lg outline-none transition-colors focus-visible:border-accent aria-[invalid=true]:border-accent'
@@ -42,6 +41,7 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
   }
   const checked = (k: string, fallback: boolean | undefined) => (sent ? k in sent : fallback)
   const wm = gallery?.watermark
+  const staleWarning = !!gallery && gallery.watermark.enabled && gallery.staleCount > 0
   const [enabledViews, setEnabledViews] = useState<ViewId[]>(() =>
     sent ? (([] as string[]).concat(sent.enabledViews ?? []) as ViewId[]) : (gallery?.gallery.enabledViews ?? ['grid']),
   )
@@ -249,10 +249,17 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
         )}
       </fieldset>
 
-      <label className="flex min-h-11 w-fit items-center gap-2">
-        <input type="checkbox" name="published" defaultChecked={checked('published', gallery?.published)} />
-        Publicada (el enlace funciona)
-      </label>
+      <div className="grid gap-1">
+        <label className="flex min-h-11 w-fit items-center gap-2">
+          <input type="checkbox" name="published" defaultChecked={checked('published', gallery?.published)} aria-describedby={staleWarning ? 'gf-stale' : undefined} />
+          Publicada (el enlace funciona)
+        </label>
+        {staleWarning && (
+          <p id="gf-stale" className="max-w-xl font-mono text-sm text-accent">
+            Hay {gallery!.staleCount} {gallery!.staleCount === 1 ? 'foto' : 'fotos'} con la previsualización sin la marca de agua actual: el cliente podría verlas sin marca. Regenera las previsualizaciones antes de publicar.
+          </p>
+        )}
+      </div>
 
       <button
         type="submit"
@@ -268,18 +275,14 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
 export function GalleryForm({
   gallery,
   action,
-  photoIds = [],
 }: {
   gallery?: AdminGallery
   action: (prev: SaveGalleryState, formData: FormData) => Promise<SaveGalleryState>
-  /** Fotos listas (para regenerar previsualizaciones tras cambiar la marca de agua). */
-  photoIds?: string[]
 }) {
   const router = useRouter()
   // El código de acceso vive solo aquí, hasta que se cierra el diálogo; nunca en el estado de la acción.
   const [code, setCode] = useState<string | null>(null)
   const [createdId, setCreatedId] = useState<string | null>(null)
-  const [wmChanged, setWmChanged] = useState(false)
   const wrapped = async (prev: SaveGalleryState, fd: FormData): Promise<SaveGalleryState> => {
     const r = await action(prev, fd)
     if (r?.ok) {
@@ -287,7 +290,8 @@ export function GalleryForm({
         setCode(r.accessCode)
         setCreatedId(r.id)
       }
-      if (r.watermarkChanged) setWmChanged(true)
+      // Recalcula las previsualizaciones desactualizadas (el aviso de regenerar sale de los datos del servidor).
+      if (!r.created) router.refresh()
       return { ...r, accessCode: null }
     }
     return r
@@ -307,7 +311,6 @@ export function GalleryForm({
   return (
     <>
       <GalleryFormView key={version} gallery={gallery} state={state} pending={pending} action={run} />
-      {gallery && wmChanged && <div className="mt-8"><RegeneratePreviews galleryId={gallery.id} photoIds={photoIds} highlight /></div>}
       {code && <AccessCodeDialog code={code} onClose={() => setCode(null)} />}
     </>
   )
