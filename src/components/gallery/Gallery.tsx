@@ -1,12 +1,15 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { GallerySettings, Photo, ViewId } from '@/content/model'
 import type { Locale } from '@/i18n/config'
 import { resolveViews } from '@/lib/gallery/views'
 import { ensureGsap } from '@/lib/gsap'
 import { useSearchParam, writeSearchParam } from '@/lib/url-state'
 import { useMotion } from '@/components/motion/MotionProvider'
+import { UI } from '@/i18n/ui'
+import { Lightbox } from './Lightbox'
+import { Slideshow } from './Slideshow'
 import { ViewSwitcher } from './ViewSwitcher'
 import { CarouselView } from './views/CarouselView'
 import { FilmstripView } from './views/FilmstripView'
@@ -19,12 +22,14 @@ type Props = {
   photos: Photo[]
   settings: GallerySettings
   locale: Locale
-  onOpen?(index: number): void
 }
 
 export const VIEW_PARAM = 'vista'
 
-export function Gallery({ photos, settings, locale, onOpen = () => {} }: Props) {
+export function Gallery({ photos, settings, locale }: Props) {
+  const [lightbox, setLightbox] = useState<number | null>(null)
+  const [slideshow, setSlideshow] = useState(false)
+  const onOpen = useCallback((i: number) => setLightbox(i), [])
   const requested = useSearchParam(VIEW_PARAM)
   const { current, enabled } = resolveViews(settings, requested)
   const { scale } = useMotion()
@@ -64,7 +69,18 @@ export function Gallery({ photos, settings, locale, onOpen = () => {} }: Props) 
   const view = { photos, locale, onOpen }
   return (
     <div className="flex flex-col gap-6">
-      <ViewSwitcher views={enabled} current={current} onChange={change} locale={locale} />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <ViewSwitcher views={enabled} current={current} onChange={change} locale={locale} />
+        {settings.slideshow && photos.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setSlideshow(true)}
+            className="inline-flex min-h-11 items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-widest text-muted transition-colors hover:text-text"
+          >
+            <span aria-hidden>▶</span> {UI[locale].slideshow}
+          </button>
+        )}
+      </div>
       <div ref={container} data-gallery-view={current}>
         {current === 'grid' && <GridView {...view} columns={settings.gridColumns} />}
         {current === 'masonry' && <MasonryView {...view} />}
@@ -73,6 +89,10 @@ export function Gallery({ photos, settings, locale, onOpen = () => {} }: Props) 
         {current === 'carousel' && <CarouselView {...view} />}
         {current === 'filmstrip' && <FilmstripView {...view} />}
       </div>
+      {lightbox !== null && (
+        <Lightbox photos={photos} index={lightbox} locale={locale} onClose={() => setLightbox(null)} onIndexChange={setLightbox} />
+      )}
+      {slideshow && <Slideshow photos={photos} startIndex={0} locale={locale} onClose={() => setSlideshow(false)} />}
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { motionConfig, type MotionConfig } from '@/theme/motion'
 import type { MotionIntensity } from '@/theme/types'
 
 const QUERY = '(prefers-reduced-motion: reduce)'
-const MotionContext = createContext<MotionConfig>(motionConfig('normal', false))
+const MotionContext = createContext<MotionConfig | null>(null)
 
 function subscribe(onChange: () => void) {
   const mq = window.matchMedia?.(QUERY)
@@ -22,4 +22,9 @@ export function MotionProvider({ intensity, children }: { intensity: MotionInten
   return <MotionContext.Provider value={motionConfig(intensity, reduced)}>{children}</MotionContext.Provider>
 }
 
-export const useMotion = () => useContext(MotionContext)
+/** Configuración de movimiento; sin proveedor usa intensidad normal pero respeta reduced motion. */
+export function useMotion(): MotionConfig {
+  const ctx = useContext(MotionContext)
+  const reduced = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+  return ctx ?? motionConfig('normal', reduced)
+}
