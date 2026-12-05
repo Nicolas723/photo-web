@@ -1,0 +1,119 @@
+import 'server-only'
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { getServerEnv, type ServerEnv } from './env'
+
+type Bucket = 'public' | 'private'
+
+function requireEnv(): ServerEnv {
+  const env = getServerEnv()
+  if (!env) throw new Error('Backend no configurado: faltan variables de entorno')
+  return env
+}
+
+function bucketName(env: ServerEnv, bucket: Bucket): string {
+  return bucket === 'public' ? env.r2.publicBucket : env.r2.privateBucket
+}
+
+let client: { key: string; s3: S3Client } | undefined
+
+export function r2Client(): S3Client {
+  const { r2 } = requireEnv()
+  const key = `${r2.accountId}:${r2.accessKeyId}`
+  if (client?.key !== key) {
+    client = {
+      key,
+      s3: new S3Client({
+        region: 'auto',
+        endpoint: `https://${r2.accountId}.r2.cloudflarestorage.com`,
+        forcePathStyle: true,
+        credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
+      }),
+    }
+  }
+  return client.s3
+}
+
+export function presignUpload(key: string, contentType: string, bytes: number): Promise<string> {
+  const env = requireEnv()
+  return getSignedUrl(
+    r2Client(),
+    new PutObjectCommand({
+      Bucket: env.r2.privateBucket,
+      Key: key,
+      ContentType: contentType,
+      ContentLength: bytes,
+    }),
+    { expiresIn: 900 },
+  )
+}
+
+export function presignDownload(
+  bucket: 'private',
+  key: string,
+  filename: string,
+  expiresIn = 300,
+): Promise<string> {
+  const env = requireEnv()
+  const safe = filename.replace(/["\\\r\n]/g, '_')
+  return getSignedUrl(
+    r2Client(),
+    new GetObjectCommand({
+      Bucket: bucketName(env, bucket),
+      Key: key,
+      ResponseContentDisposition: `attachment; filename="${safe}"`,
+    }),
+    { expiresIn },
+  )
+}
+
+export async function putObject(
+  bucket: Bucket,
+  key: string,
+  body: Buffer,
+  contentType: string,
+  cacheControl?: string,
+): Promise<void> {
+  const env = requireEnv()
+  await r2Client().send(
+    new PutObjectCommand({
+      Bucket: bucketName(env, bucket),
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: cacheControl,
+    }),
+  )
+}
+
+export async function getObject(bucket: Bucket, key: string): Promise<Buffer | null> {
+  const env = requireEnv()
+  try {
+    const res = await r2Client().send(
+      new GetObjectCommand({ Bucket: bucketName(env, bucket), Key: key }),
+    )
+    if (!res.Body) return null
+    return Buffer.from(await res.Body.transformToByteArray())
+  } catch (e) {
+    if (e instanceof Error && (e.name === 'NoSuchKey' || e.name === 'NotFound')) return null
+    throw e
+  }
+}
+
+export async function deleteObjects(bucket: Bucket, keys: string[]): Promise<void> {
+  if (keys.length === 0) return
+  const env = requireEnv()
+  for (let i = 0; i < keys.length; i += 1000) {
+    await r2Client().send(
+      new DeleteObjectsCommand({
+        Bucket: bucketName(env, bucket),
+        Delete: { Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })), Quiet: true },
+      }),
+    )
+  }
+}
