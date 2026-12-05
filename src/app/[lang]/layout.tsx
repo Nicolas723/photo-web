@@ -9,15 +9,20 @@ import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
 import { getContentSource } from '@/content/source'
 import { LOCALES, isLocale } from '@/i18n/config'
+import { t } from '@/i18n/localize'
 import { fontVariableClasses } from '@/theme/fonts'
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }))
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Promise<Metadata> {
+  const { lang } = await params
   const settings = await getContentSource().getSettings()
-  return { title: { default: settings.siteName, template: `%s — ${settings.siteName}` } }
+  return {
+    title: { default: settings.siteName, template: `%s — ${settings.siteName}` },
+    description: t(settings.footer.tagline, isLocale(lang) ? lang : 'es'),
+  }
 }
 
 export default async function LangLayout({ children, params }: LayoutProps<'/[lang]'>) {

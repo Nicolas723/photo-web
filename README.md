@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sitio de fotografía — "Corte"
 
-## Getting Started
+Portafolio público y galerías privadas para un fotógrafo de eventos, arquitectura e inspiración.
+Diseño: [`docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md`](docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md) ·
+Hoja de ruta: [`docs/superpowers/plans/2026-12-04-hoja-de-ruta.md`](docs/superpowers/plans/2026-12-04-hoja-de-ruta.md)
 
-First, run the development server:
+> Estado: **Fase 1 (fundación)**. El contenido sale de una fuente local de muestra; aún no hay base de datos, panel ni galerías privadas.
+
+## Requisitos
+
+- Node.js 24 o superior (probado con 26)
+- npm
+
+## Instalación
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npx playwright install chromium   # solo para las pruebas end-to-end
+npm run dev                       # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+El repositorio incluye `.npmrc` con `legacy-peer-deps=true` porque `eslint-config-next` aún declara peers de ESLint 9.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` / `npm start` | Build y servidor de producción |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript sin emitir |
+| `npm test` | Pruebas unitarias (Vitest) |
+| `npm run test:e2e` | Pruebas en navegador (Playwright; construye y levanta el sitio en el puerto 3100) |
 
-## Learn More
+## Variables de entorno
 
-To learn more about Next.js, take a look at the following resources:
+Ninguna en esta fase. Supabase, Cloudflare R2 y el resto llegan en la Fase 3.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Cómo editar el tema
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Todo lo visual sale de **design tokens**; los componentes nunca usan colores sueltos.
 
-## Deploy on Vercel
+- **Preset por defecto:** `src/theme/presets.ts` (`CORTE_PRESET`). Ahí están los colores de las dos escenas (`grafito` y `papel`), el par tipográfico, el tamaño base, el radio, el espaciado, el ancho máximo, la intensidad de animación y la marca.
+- **Validación:** `src/theme/schema.ts`. Cualquier valor inválido (hex mal formado, tamaño fuera de rango…) se ignora y se usa el del preset, sin romper el sitio (`src/theme/resolve.ts`).
+- **Escenas:** cada sección se envuelve en `<Scene name="grafito" | "papel">`. Dentro, usa las clases semánticas `bg-bg`, `bg-surface`, `text-text`, `text-muted`, `text-accent`, `border-line` y `.display` para titulares.
+- **Tipografías:** pares en `src/theme/font-pairs.ts`; las familias se cargan en `src/theme/fonts.ts`.
+- **Movimiento:** `none | subtle | normal | expressive` (`src/theme/motion.ts`). `prefers-reduced-motion` siempre desactiva cortina, marquees, cursor y parallax.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Desde la Fase 4 todo esto se edita en el panel con vista previa en vivo.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Idiomas
+
+Español en `/`, inglés en `/en/...`. Si un texto no tiene versión en inglés, se muestra en español. Los idiomas activos se configuran en `src/content/seed.ts` (`ENABLED_LOCALES`); si el inglés está apagado, `/en/...` redirige a la página en español.
