@@ -1,26 +1,74 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--scene-bg);
+  --color-surface: var(--scene-surface);
+  --color-text: var(--scene-text);
+  --color-muted: var(--scene-muted);
+  --color-accent: var(--scene-accent);
+  --color-line: var(--scene-line);
+  --font-display: var(--scene-display);
+  --font-mono: var(--font-mono);
+  --font-sans: var(--font-body);
+  --radius-theme: var(--radius);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+[data-scene="grafito"] {
+  --scene-bg: var(--grafito-bg);
+  --scene-surface: var(--grafito-surface);
+  --scene-text: var(--grafito-text);
+  --scene-muted: var(--grafito-muted);
+  --scene-accent: var(--grafito-accent);
+  --scene-line: var(--grafito-line);
+  --scene-display: var(--grafito-display);
+  --scene-display-transform: uppercase;
+  --scene-display-tracking: 0.005em;
+  --scene-display-weight: 400;
+}
+
+[data-scene="papel"] {
+  --scene-bg: var(--papel-bg);
+  --scene-surface: var(--papel-surface);
+  --scene-text: var(--papel-text);
+  --scene-muted: var(--papel-muted);
+  --scene-accent: var(--papel-accent);
+  --scene-line: var(--papel-line);
+  --scene-display: var(--papel-display);
+  --scene-display-transform: none;
+  --scene-display-tracking: -0.045em;
+  --scene-display-weight: 800;
+}
+
+[data-scene] {
+  background: var(--scene-bg);
+  color: var(--scene-text);
+}
+
+html {
+  font-size: var(--base-size);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Titular según escena (variables, para que la escena más cercana gane). */
+.display {
+  font-family: var(--scene-display);
+  line-height: 0.88;
+  text-transform: var(--scene-display-transform);
+  letter-spacing: var(--scene-display-tracking);
+  font-weight: var(--scene-display-weight);
+}
+
+:focus-visible {
+  outline: 2px solid var(--scene-accent);
+  outline-offset: 3px;
+}
+
+.container-site {
+  max-width: var(--max-width);
+  margin-inline: auto;
+  padding-inline: calc(var(--space-unit) * 1.5);
 }
