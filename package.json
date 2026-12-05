@@ -12,6 +12,9 @@
     "test:e2e": "playwright test",
     "samples": "node scripts/fetch-samples.mjs",
     "db:push": "node scripts/db-push.mjs",
+    "r2:setup": "tsx --conditions=react-server --env-file=.env.local scripts/r2-setup.ts",
+    "seed:import": "tsx --conditions=react-server --env-file=.env.local scripts/import-seed.ts",
+    "admin:create": "tsx --conditions=react-server --env-file=.env.local scripts/create-admin.ts",
     "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {
