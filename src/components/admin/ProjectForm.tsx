@@ -270,10 +270,15 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
       </fieldset>
 
       <div className="flex flex-wrap gap-8">
-        <label className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" name="featured" defaultChecked={checked('featured', project?.featured)} />
-          Destacado
-        </label>
+        <div className="grid">
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" name="featured" aria-describedby="pf-featured-help" defaultChecked={checked('featured', project?.featured)} />
+            Destacado
+          </label>
+          <p id="pf-featured-help" className="max-w-xs font-mono text-xs text-muted">
+            Aparece en «Proyectos destacados» del inicio si esa sección no tiene una selección propia
+          </p>
+        </div>
         <div className="grid">
           <label className="flex min-h-11 items-center gap-2">
             <input

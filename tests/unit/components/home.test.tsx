@@ -39,6 +39,18 @@ describe('HomeSections', () => {
     expect(screen.getAllByRole('link', { name: /niebla/i }).length).toBeGreaterThan(0)
   })
 
+  it('destacados sin selección propia caen en los proyectos con featured, por orden', () => {
+    const base = sections.find((s) => s.type === 'featured')!
+    const empty = { ...base, projectSlugs: [] } as HomeSection
+    const mk = (p: Project, featured: boolean, order: number): Project => ({ ...p, featured, order })
+    const [a, b, c] = projects
+    const list = [mk(c, true, 2), mk(a, true, 1), mk(b, false, 0)]
+    render(<HomeSections sections={[empty]} projects={list} locale="es" />)
+    const hrefs = screen.getAllByRole('link').map((l) => l.getAttribute('href'))
+    expect(hrefs.filter((h) => h?.includes('/trabajo/')).slice(0, 2)).toEqual([`/trabajo/${a.slug}`, `/trabajo/${c.slug}`])
+    expect(hrefs).not.toContain(`/trabajo/${b.slug}`)
+  })
+
   it('un solo h1 (el título del hero)', () => {
     render(<HomeSections sections={sections} projects={projects} locale="es" />)
     const h1 = screen.getAllByRole('heading', { level: 1 })

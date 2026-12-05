@@ -80,6 +80,18 @@ describe('mappers de contenido', () => {
     expect(p.order).toBe(3)
   })
 
+  it('toProject omite las fotos sin alt.es y la portada cae en la primera con alt', () => {
+    const photos = [
+      { photo: photoRow({ id: 'a' }), alt: { es: '  ' }, position: 0 },
+      { photo: photoRow({ id: 'b' }), alt: { es: 'b' }, position: 1 },
+      { photo: photoRow({ id: 'c' }), alt: { es: 'c' }, position: 2 },
+    ]
+    const p = toProject(projectRow({ cover_photo_id: 'a' }), photos, 'https://m')!
+    expect(p.photos.map((x) => x.id)).toEqual(['b', 'c'])
+    expect(p.cover.id).toBe('b')
+    expect(toProject(projectRow(), [photos[0]], 'https://m')).toBeNull()
+  })
+
   it('toProject usa cover_photo_id si es una foto lista del proyecto', () => {
     const p = toProject(
       projectRow({ cover_photo_id: 'b' }),

@@ -11,7 +11,9 @@ type Props = { section: HomeSectionOf<'featured'>; projects: Project[]; locale: 
 
 export function FeaturedSection({ section, projects, locale }: Props) {
   const bySlug = new Map(projects.map((p) => [p.slug, p]))
-  const list = section.projectSlugs.flatMap((s) => (bySlug.has(s) ? [bySlug.get(s)!] : []))
+  const picked = section.projectSlugs.flatMap((s) => (bySlug.has(s) ? [bySlug.get(s)!] : []))
+  // Sin selección propia, la sección muestra los proyectos publicados marcados como destacados, por orden.
+  const list = section.projectSlugs.length > 0 ? picked : projects.filter((p) => p.featured).sort((a, b) => a.order - b.order)
   if (!list.length) return null
   return (
     <div className="py-[calc(var(--space-unit)*6)]">

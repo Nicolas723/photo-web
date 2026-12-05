@@ -87,6 +87,7 @@ export function ProjectList({
       <p role="status" className="font-mono text-sm">
         {status}
       </p>
+      <p className="font-mono text-xs text-muted">Destacar: Aparece en «Proyectos destacados» del inicio si esa sección no tiene una selección propia.</p>
       <SortableList
         label="Proyectos"
         items={projects}

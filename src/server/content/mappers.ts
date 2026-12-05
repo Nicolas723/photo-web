@@ -23,9 +23,13 @@ export type ProjectPhotoInput = { photo: PublicPhotoRow; alt: LocalizedText; pos
 
 const FALLBACK_GALLERY = { defaultView: 'grid', enabledViews: ['grid'], slideshow: false, gridColumns: 3 } as const
 
-/** Proyecto de dominio; `null` si no tiene fotos listas (no se muestra). */
+/**
+ * Proyecto de dominio; `null` si no tiene fotos listas con texto alternativo en español (no se muestra).
+ * Las fotos sin alt.es se omiten, igual que en inicio y sobre mí; la portada es la elegida o, si
+ * esa se omite, la primera foto con alt.
+ */
 export function toProject(row: ProjectRow, photos: ProjectPhotoInput[], mediaBaseUrl: string): Project | null {
-  const ready = photos.filter((p) => p.photo.status === 'ready').sort((a, b) => a.position - b.position)
+  const ready = photos.filter((p) => p.photo.status === 'ready' && !!p.alt?.es?.trim()).sort((a, b) => a.position - b.position)
   if (ready.length === 0) return null
   const mapped = ready.map((p) => toPhoto(p.photo, p.alt, mediaBaseUrl))
   const cover = mapped.find((p) => p.id === row.cover_photo_id) ?? mapped[0]
