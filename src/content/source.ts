@@ -32,6 +32,13 @@ const draftSourceForAdmin = cache(async (): Promise<SiteContentSource | null> =>
   return createDraftSource(createSupabaseAdminClient(), env.mediaBaseUrl)
 })
 
+/** ¿Draft Mode activo y petición de un admin verificado? (monta el puente de vista previa). */
+export async function isDraftPreview(): Promise<boolean> {
+  if (!hasBackend()) return false
+  const { isEnabled } = await draftMode()
+  return isEnabled && (await draftSourceForAdmin()) !== null
+}
+
 /**
  * Fuente para páginas públicas. En el prerender y en peticiones normales `draftMode()` da
  * `isEnabled: false` sin volver dinámica la ruta, así que las páginas siguen estáticas y cacheadas.

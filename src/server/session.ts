@@ -7,9 +7,13 @@ import { createSupabaseServerClient } from './supabase'
 
 /**
  * Proxy: refresca la sesión (cookies) y redirige a los anónimos al login.
+ * Con `guard: false` (rutas públicas en Draft Mode) solo refresca las cookies, sin redirigir.
  * No es la única barrera: cada página de /admin verifica con `getAdminOrRedirect`.
  */
-export async function updateAdminSession(request: NextRequest): Promise<NextResponse> {
+export async function updateAdminSession(
+  request: NextRequest,
+  { guard = true }: { guard?: boolean } = {},
+): Promise<NextResponse> {
   const env = getServerEnv()
   if (!env) return NextResponse.next({ request })
   let response = NextResponse.next({ request })
@@ -32,6 +36,7 @@ export async function updateAdminSession(request: NextRequest): Promise<NextResp
   })
   // getUser() verifica el token contra Supabase (y refresca); nunca getSession().
   const { data } = await supabase.auth.getUser()
+  if (!guard) return response
   const { pathname, search } = request.nextUrl
   const isLogin = pathname === '/admin/login'
 

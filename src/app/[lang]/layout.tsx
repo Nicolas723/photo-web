@@ -8,7 +8,8 @@ import { MotionProvider } from '@/components/motion/MotionProvider'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { ViewCursor } from '@/components/motion/ViewCursor'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
-import { getContentSource } from '@/content/source'
+import { DraftThemeBridge } from '@/components/motion/DraftThemeBridge'
+import { getContentSource, isDraftPreview } from '@/content/source'
 import { LOCALES, isLocale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
 import { fontVariableClasses } from '@/theme/fonts'
@@ -30,6 +31,7 @@ export default async function LangLayout({ children, params }: LayoutProps<'/[la
   const { lang } = await params
   if (!isLocale(lang)) notFound()
   const source = await getContentSource()
+  const preview = await isDraftPreview()
   const [theme, settings] = await Promise.all([source.getTheme(), source.getSettings()])
 
   return (
@@ -38,6 +40,7 @@ export default async function LangLayout({ children, params }: LayoutProps<'/[la
         <ThemeStyle tokens={theme} />
       </head>
       <body data-scene="grafito" className="relative min-h-dvh">
+        {preview && <DraftThemeBridge />}
         <MotionProvider intensity={theme.motion.intensity}>
           <CurtainProvider>
             <SmoothScroll />
