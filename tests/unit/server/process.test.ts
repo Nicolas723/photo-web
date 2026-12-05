@@ -27,6 +27,12 @@ describe('processPhoto', () => {
     expect(r.hasFullJpg).toBe(false)
     expect(r.blurDataURL).toMatch(/^data:image\/webp;base64,/)
     expect((await sharp((await s.get('private', 'd/a/web.jpg'))!).metadata()).width).toBe(2048)
+    const written = await Promise.all(
+      [...r.publicKeys.map((k) => ['public', k] as const), ...r.privateKeys.map((k) => ['private', k] as const)].map(
+        async ([b, k]) => (await s.get(b, k))!.length,
+      ),
+    )
+    expect(r.storedBytes).toBe(jpeg.length + written.reduce((a, b) => a + b, 0))
   })
 
   it('TIFF/PNG también genera full.jpg a resolución completa', async () => {

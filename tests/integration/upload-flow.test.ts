@@ -52,6 +52,7 @@ describe.skipIf(!env)('flujo de subida y procesamiento', () => {
     expect(results.map((r) => r.status).sort()).toEqual([200, 409])
     const { data } = await env!.admin.from('photos').select('*').eq('id', up.photoId).single()
     expect(data).toMatchObject({ status: 'ready', width: 1200, height: 800, error: null })
+    expect(Number(data.stored_bytes)).toBeGreaterThan(0)
     expect(data.processed_at).toBeTruthy()
   })
 

@@ -16,6 +16,7 @@ export interface PhotoRow {
   blur_data_url: string | null
   exif: Record<string, unknown> | null
   has_full_jpg: boolean
+  stored_bytes: number
   status: PhotoStatus
   error: string | null
   created_at: string | null

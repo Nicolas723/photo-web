@@ -20,6 +20,8 @@ export type ProcessResult = {
   hasFullJpg: boolean
   publicKeys: string[]
   privateKeys: string[]
+  /** Bytes del original más todos los archivos escritos. */
+  storedBytes: number
 }
 
 export class MediaProcessingError extends Error {
@@ -107,6 +109,7 @@ export async function processPhoto(
 
   const publicKeys: string[] = []
   const privateKeys: string[] = []
+  let storedBytes = original.length
   const encode = async (fn: () => Promise<Buffer>): Promise<Buffer> => {
     try {
       return await fn()
@@ -121,20 +124,14 @@ export async function processPhoto(
 
   for (const w of availableWidths({ width })) {
     const avifKey = publicDerivativeKey(input.photoId, w, 'avif')
-    await storage.put(
-      'public',
-      avifKey,
-      await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).avif({ quality: 55 }).toBuffer()),
-      'image/avif',
-    )
+    const avif = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).avif({ quality: 55 }).toBuffer())
+    await storage.put('public', avifKey, avif, 'image/avif')
+    storedBytes += avif.length
     publicKeys.push(avifKey)
     const webpKey = publicDerivativeKey(input.photoId, w, 'webp')
-    await storage.put(
-      'public',
-      webpKey,
-      await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()),
-      'image/webp',
-    )
+    const webp = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer())
+    await storage.put('public', webpKey, webp, 'image/webp')
+    storedBytes += webp.length
     publicKeys.push(webpKey)
   }
 
@@ -150,6 +147,7 @@ export async function processPhoto(
   )
   await storage.put('private', webKey, web, 'image/jpeg')
   privateKeys.push(webKey)
+  storedBytes += web.length
   mid = null // libera el intermedio antes de la pasada a resolución completa
 
   const hasFullJpg = input.mime !== 'image/jpeg'
@@ -160,7 +158,8 @@ export async function processPhoto(
     )
     await storage.put('private', fullKey, full, 'image/jpeg')
     privateKeys.push(fullKey)
+    storedBytes += full.length
   }
 
-  return { width, height, blurDataURL, exif: await readExif(original), hasFullJpg, publicKeys, privateKeys }
+  return { width, height, blurDataURL, exif: await readExif(original), hasFullJpg, publicKeys, privateKeys, storedBytes }
 }

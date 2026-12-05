@@ -5,6 +5,7 @@ import type { PhotoRow } from '../db/types'
 import { originalKey } from './keys'
 import { MediaProcessingError, processPhoto } from './process'
 import type { MediaStorage } from './storage'
+import { checkUploadAllowed, getUsage, recordWriteOps, type UsageSnapshot } from './usage'
 
 export const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/tiff'] as const
 export type AllowedMime = (typeof ALLOWED_MIME)[number]
@@ -56,6 +57,28 @@ export async function createUpload(
   if (error) throw new Error(`No se pudo registrar la foto: ${error.message}`)
   const uploadUrl = await presign(key, input.contentType, input.bytes)
   return { photoId, uploadUrl, key }
+}
+
+export type RequestUploadResult =
+  | { status: 200; body: { photoId: string; uploadUrl: string; key: string } }
+  | { status: 409; body: { error: 'storage-limit' | 'ops-limit'; usage: UsageSnapshot } }
+
+/**
+ * Comprueba el cupo de R2, crea la subida y cuenta la escritura (el PUT).
+ * Carrera aceptada: dos subidas simultáneas pueden pasar la comprobación a la vez;
+ * el límite de 9 GB deja 1 GB de margen bajo los 10 GB gratuitos.
+ */
+export async function requestUpload(
+  db: SupabaseClient,
+  input: { filename: string; contentType: string; bytes: number },
+  presign: Presign,
+): Promise<RequestUploadResult> {
+  const usage = await getUsage(db)
+  const allowed = checkUploadAllowed(usage, input.bytes)
+  if (!allowed.ok) return { status: 409, body: { error: allowed.error, usage } }
+  const body = await createUpload(db, input, presign)
+  await recordWriteOps(db, 1)
+  return { status: 200, body }
 }
 
 export type ProcessUploadResult =
@@ -115,6 +138,7 @@ export async function processUpload(
         blur_data_url: result.blurDataURL,
         exif: result.exif,
         has_full_jpg: result.hasFullJpg,
+        stored_bytes: result.storedBytes,
         status: 'ready',
         error: null,
         processed_at: new Date().toISOString(),
@@ -123,6 +147,8 @@ export async function processUpload(
       .select()
       .single()
     if (error) throw new Error(error.message)
+    // Cada archivo escrito en R2 es una operación de escritura.
+    await recordWriteOps(db, result.publicKeys.length + result.privateKeys.length)
     return { status: 200, photo: photo as PhotoRow }
   } catch (err) {
     if (err instanceof MediaProcessingError) {
