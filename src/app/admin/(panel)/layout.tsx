@@ -35,7 +35,7 @@ async function PendingDrafts() {
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
     <div data-scene="papel" className="min-h-dvh bg-bg text-text md:grid md:grid-cols-[14rem_1fr]">
-      <aside className="grid gap-3 border-b border-line p-4 md:content-start md:gap-8 md:border-r md:border-b-0 md:p-6">
+      <aside className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line p-4 md:content-start md:gap-8 md:border-r md:border-b-0 md:p-6">
         <div className="flex items-center justify-between">
           <span className="text-lg font-semibold tracking-tight">Panel</span>
           <form action={signOut}>
@@ -51,7 +51,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           <PanelNav />
         </Suspense>
       </aside>
-      <main className="p-4 pb-24 md:p-10 md:pb-24">
+      <main className="min-w-0 p-4 pb-24 md:p-10 md:pb-24">
         <Suspense fallback={null}>
           <PendingDrafts />
         </Suspense>

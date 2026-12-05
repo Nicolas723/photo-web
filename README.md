@@ -35,7 +35,8 @@ El repositorio incluye `.npmrc` con `legacy-peer-deps=true` porque `eslint-confi
 | `npm run test:e2e` | Pruebas en navegador (Playwright; construye y levanta el sitio en el puerto 3100) |
 | `npm run test:integration` | Pruebas de integración contra Supabase y R2 reales (requieren `.env.local`) |
 | `npm run db:push` | Aplica las migraciones de `supabase/migrations` a la base de datos |
-| `npm run r2:setup` | Configura el CORS del bucket privado de R2 |
+| `npm run r2:setup` | Configura el CORS de R2: bucket privado (subida de originales) y público (subida del video del inicio) |
+| `npm run media:cache-headers` | Pone la cabecera de caché larga a las fotos públicas ya subidas |
 | `npm run admin:create -- <correo>` | Da permisos de administrador a un usuario ya creado en Supabase |
 | `npm run seed:import` | Importa el contenido de muestra a Supabase y R2 (ver advertencia abajo) |
 
@@ -79,6 +80,12 @@ Hazlo en este orden:
    ```
 
    Al publicar el sitio, añade ahí también el origen de producción (por ejemplo `https://tu-dominio.com`).
+
+   El **bucket público** también necesita CORS para subir el video del inicio. Si `r2:setup` responde `AccessDenied`, aplícalo a mano en Cloudflare → R2 → bucket público → Settings → CORS Policy con este JSON (y añade el origen de producción cuando exista):
+
+   ```json
+   [{"AllowedOrigins":["http://localhost:3000","http://localhost:3100"],"AllowedMethods":["PUT"],"AllowedHeaders":["content-type","cache-control"],"MaxAgeSeconds":3600}]
+   ```
 4. **Crear el usuario** en Supabase → Authentication → Users → Add user, y luego **`npm run admin:create -- <correo>`**. Deja **desactivados los registros**: Authentication → Sign In / Providers → "Allow new users to sign up" apagado. Las cuentas de administrador se crean solo a mano.
 5. **`npm run seed:import`**: sube los 6 proyectos de muestra (39 fotos) a Supabase y R2.
 
@@ -92,6 +99,33 @@ Más cosas que conviene saber:
 - **La URL `r2.dev` es solo para desarrollo.** Es la dirección de prueba de Cloudflare: tiene límite de peticiones, no pasa por la CDN y no sirve para producción. En la Fase 6 se conecta un dominio propio.
 - **Las ediciones hechas directamente en Supabase tardan hasta cerca de una hora en verse** en el sitio, por la caché de contenido. Desde la Fase 4, el botón "Publicar" del panel la refresca al instante.
 
+## Panel del fotógrafo
+
+Entra en `/admin/login` con tu correo y contraseña. El menú lateral tiene seis secciones:
+
+- **Resumen**: el medidor de uso (almacenamiento y escrituras de R2 del mes) y los límites, que puedes cambiar ahí mismo.
+- **Proyectos**: crea, edita, ordena, destaca, publica y borra proyectos. Dentro de cada uno, la pestaña **Fotos** permite subir varias fotos a la vez, ordenarlas, escribir el texto alternativo (obligatorio en español para publicar), elegir la portada, quitarlas del proyecto o borrarlas.
+- **Inicio**: el constructor de la portada. Añade, ordena y edita las secciones.
+- **Tema**: colores, tipografías, tamaños y animación, con vista previa en vivo.
+- **Textos**: las páginas "Sobre mí" y "Contacto".
+- **Ajustes**: datos del sitio, menú, pie de página, redes sociales, idiomas activos y límite de fotos por galería.
+
+### Borrador y publicar
+
+Los cambios de **Inicio, Tema, Textos y Ajustes** se guardan primero como **borrador**: el sitio público no cambia. Mientras haya cambios sin publicar aparece una barra con **Publicar** (los muestra al instante a todo el mundo) y **Descartar** (vuelve a lo publicado). La vista previa del panel enseña el sitio con el borrador aplicado. Los **proyectos** funcionan distinto: se publican con la casilla "Publicado" del propio proyecto, y un proyecto nuevo nace como borrador.
+
+### Límites de uso
+
+El medidor del Resumen avisa cuando te acercas a los topes gratuitos de R2. Al llegar al límite, el panel rechaza las subidas nuevas y te dice qué hacer: borrar fotos que no uses, subir el límite en "Ajustes de uso" o esperar al mes siguiente.
+
+### Traducción automática
+
+El botón **Traducir automáticamente** rellena los campos en inglés a partir del español (puedes editarlos después). Está desactivado hasta configurar AI Gateway:
+
+1. En Vercel → AI Gateway, crea una clave (API key).
+2. Pon `AI_GATEWAY_API_KEY=<tu clave>` en `.env.local` y en Vercel → Settings → Environment Variables.
+3. En Vercel, haz un nuevo despliegue (Redeploy). En local, reinicia el servidor.
+
 ## Límites de uso de R2
 
 El plan gratuito de R2 tiene topes y el servidor **rechaza las subidas** que los superarían:
@@ -99,7 +133,7 @@ El plan gratuito de R2 tiene topes y el servidor **rechaza las subidas** que los
 - Almacenamiento: **9 GB** (el plan gratis da 10 GB; queda margen).
 - Escrituras: **900 000 operaciones al mes** (el plan gratis da 1 millón).
 
-Los valores están en la tabla `site_settings` (`storage_limit_bytes` y `write_ops_limit`) y se pueden cambiar ahí. El medidor visual llega en la Fase 4. Las lecturas públicas (ver fotos) no se cuentan; el límite de 10 millones de lecturas al mes se vigila en el panel de Cloudflare.
+Los valores están en la tabla `site_settings` (`storage_limit_bytes` y `write_ops_limit`) y se pueden cambiar ahí. El medidor está en el panel (Resumen). Las lecturas públicas (ver fotos) no se cuentan; el límite de 10 millones de lecturas al mes se vigila en el panel de Cloudflare.
 
 ## Supabase gratuito se pausa
 
