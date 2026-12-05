@@ -39,3 +39,6 @@ next-env.d.ts
 test-results/
 playwright-report/
 public/samples/
+
+# CLI de Supabase: metadatos de enlace y conexión
+supabase/.temp/

@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import { draftProject, integrationEnv, photoRow } from './helpers'
 
@@ -77,6 +78,38 @@ describe.skipIf(!integrationEnv())('RLS', () => {
     } finally {
       await admin.from('projects').delete().like('slug', `${slug}%`)
       await admin.from('photos').delete().like('original_key', `${slug}%`)
+    }
+  })
+
+  it('usuario autenticado no admin solo ve proyectos publicados y no escribe', async () => {
+    const { admin } = integrationEnv()!
+    const slug = `rls-auth-${Date.now()}`
+    const email = `${slug}@example.test`
+    const password = `Pw-${crypto.randomUUID()}`
+    let userId: string | undefined
+    try {
+      const created = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+      expect(created.error).toBeNull()
+      userId = created.data.user?.id
+      await admin
+        .from('projects')
+        .insert([draftProject(slug), { ...draftProject(`${slug}-pub`), published: true }])
+        .throwOnError()
+      const user = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+        { auth: { persistSession: false, autoRefreshToken: false } },
+      )
+      const signed = await user.auth.signInWithPassword({ email, password })
+      expect(signed.error).toBeNull()
+      const { data, error } = await user.from('projects').select('slug').in('slug', [slug, `${slug}-pub`])
+      expect(error).toBeNull()
+      expect(data?.map((r) => r.slug)).toEqual([`${slug}-pub`])
+      const write = await user.from('projects').insert(draftProject(`${slug}-w`))
+      expect(write.error).not.toBeNull()
+    } finally {
+      await admin.from('projects').delete().like('slug', `${slug}%`)
+      if (userId) await admin.auth.admin.deleteUser(userId)
     }
   })
 })
