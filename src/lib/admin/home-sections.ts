@@ -60,9 +60,23 @@ export function summarize(s: StoredSection): string {
   }
 }
 
-/** Problemas que impiden guardar (el servidor valida lo mismo con el esquema). */
-export function sectionProblems(s: StoredSection): string | null {
-  if (s.type === 'hero' && s.style === 'video' && !(s.video?.src && s.video.poster)) return 'La portada en video necesita el video y su imagen de portada.'
-  if (s.type === 'textImage' && s.photo.photoId === PENDING_PHOTO_ID) return 'Elige la foto de la sección "Texto con imagen".'
+function photoRefs(s: StoredSection): { photoId: string; alt: { es: string } }[] {
+  if (s.type === 'hero') return [...s.photos, ...(s.video?.poster ? [s.video.poster] : [])]
+  if (s.type === 'textImage') return [s.photo]
+  return []
+}
+
+/**
+ * Reglas del inicio que el esquema no cubre; se aplican en el cliente y de nuevo en el servidor.
+ * `mediaBaseUrl`: si se pasa, el video del hero debe estar bajo `<base>/v/`.
+ */
+export function sectionProblems(s: StoredSection, mediaBaseUrl?: string): string | null {
+  const refs = photoRefs(s)
+  if (refs.some((r) => r.photoId === PENDING_PHOTO_ID)) return 'Elige la foto de la sección "Texto con imagen".'
+  if (refs.some((r) => !r.alt.es.trim())) return 'Cada foto necesita su texto alternativo en español; si no, la sección no se verá en el sitio.'
+  if (s.type === 'hero' && s.style === 'video') {
+    if (!(s.video?.src && s.video.poster)) return 'La portada en video necesita el video y su imagen de portada.'
+    if (mediaBaseUrl !== undefined && !s.video.src.startsWith(`${mediaBaseUrl}/v/`)) return 'El video de la portada no es válido: súbelo de nuevo.'
+  }
   return null
 }

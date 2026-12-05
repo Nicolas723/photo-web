@@ -10,7 +10,8 @@ const st = {
   usage: { ok: true } as { ok: true } | { ok: false; error: string },
   session: 'ok' as 'ok' | 'unauthorized' | 'forbidden',
 }
-const db = { from: () => ({ update: (v: unknown) => ({ eq: async () => { st.update(v); return { error: null } } }) }) }
+const stored = { rows: [] as unknown[] }
+const db = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { home: null, home_draft: stored.rows }, error: null }) }) }), update: (v: unknown) => ({ eq: async () => { st.update(v); return { error: null } } }) }) }
 vi.mock('next/cache', () => ({ refresh: vi.fn(), updateTag: vi.fn() }))
 vi.mock('@/server/auth', () => ({
   requireAdminAction: async () => (st.auth.ok ? { ok: true, userId: 'u', db } : st.auth),
@@ -26,11 +27,14 @@ vi.mock('@/server/media/usage', () => ({
 }))
 
 import { HOME_SECTION_TYPES, defaultSection } from '@/lib/admin/home-sections'
+import { PENDING_PHOTO_ID } from '@/lib/admin/home-sections'
+import { readStoredHome } from '@/server/admin/home'
 import { storedHomeSchema } from '@/server/content/mappers'
 
 beforeEach(() => {
   st.auth = { ok: true }
   st.session = 'ok'
+  stored.rows = []
   st.usage = { ok: true }
   for (const f of [st.update, st.presign, st.record]) f.mockClear()
   stubEnv(fullEnv())
@@ -65,8 +69,42 @@ describe('saveHomeDraft', () => {
     expect(res).toMatchObject({ ok: false })
     expect(st.update).not.toHaveBeenCalled()
   })
+  const rejects = async (value: unknown, text: RegExp) => {
+    const res = await (await action())(value)
+    expect(res).toMatchObject({ ok: false, values: value })
+    expect((res as { error: string }).error).toMatch(text)
+    expect(st.update).not.toHaveBeenCalled()
+  }
+  const okVideo = { src: 'https://pub-x.r2.dev/v/a.mp4', poster }
+  it('foto pendiente → error', async () => {
+    await rejects([{ ...defaultSection('textImage'), photo: { photoId: PENDING_PHOTO_ID, alt: { es: 'x', en: null } } }], /Texto con imagen/)
+  })
+  it('alt vacío en foto → error', async () => {
+    await rejects([{ ...defaultSection('textImage'), photo: { photoId: 'p1', alt: { es: ' ', en: null } } }], /alternativo/)
+    await rejects([{ ...defaultSection('hero'), photos: [{ photoId: 'p1', alt: { es: '', en: null } }] }], /alternativo/)
+  })
+  it('video vacío o fuera de /v/ → error', async () => {
+    await rejects([{ ...defaultSection('hero'), style: 'video' }], /video/)
+    await rejects([hero({ src: '', poster })], /video/)
+    await rejects([hero({ src: 'https://evil.example/v/a.mp4', poster })], /no es válido/)
+    await rejects([hero({ src: 'https://pub-x.r2.dev/p/a.mp4', poster })], /no es válido/)
+  })
+  it('secciones guardadas inválidas: sin confirmDrop no escribe; con confirmDrop sí', async () => {
+    stored.rows = [{ type: 'basura' }, defaultSection('cta')]
+    const save = await action()
+    expect(await save([defaultSection('cta')])).toMatchObject({ ok: false })
+    expect(st.update).not.toHaveBeenCalled()
+    expect(await save([defaultSection('cta')], true)).toEqual({ ok: true })
+    expect(st.update).toHaveBeenCalledTimes(1)
+  })
+  it('readStoredHome cuenta las secciones descartadas', async () => {
+    stored.rows = [{ type: 'basura' }, { nada: 1 }, defaultSection('cta')]
+    const r = await readStoredHome(db as never)
+    expect(r.dropped).toBe(2)
+    expect(r.sections).toHaveLength(1)
+  })
   it('hero de video con poster se guarda', async () => {
-    expect(await (await action())([hero({ src: 'https://pub-x.r2.dev/v/a.mp4', poster })])).toEqual({ ok: true })
+    expect(await (await action())([hero(okVideo)])).toEqual({ ok: true })
   })
 })
 

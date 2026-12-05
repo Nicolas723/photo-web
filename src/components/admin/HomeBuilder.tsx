@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import type { SaveHomeResult } from '@/app/admin/(panel)/inicio/actions'
 import { HOME_SECTION_TYPES, SECTION_LABEL, defaultSection, sectionProblems, summarize, type SectionType, type StoredSection } from '@/lib/admin/home-sections'
 import type { PublishedProject } from '@/server/admin/home'
@@ -14,21 +14,33 @@ import { field, labelCls, smallBtn, submitBtn } from './text-form'
 
 type Props = {
   initial: StoredSection[]
+  /** Secciones guardadas inválidas que se descartaron al leer (se pierden al guardar). */
+  dropped?: number
   photos: PickerPhoto[]
   mediaBaseUrl: string
   projects: PublishedProject[]
-  onSave: (sections: StoredSection[]) => Promise<SaveHomeResult>
+  onSave: (sections: StoredSection[], confirmDrop?: boolean) => Promise<SaveHomeResult>
   previewPath?: string
 }
 
 /** Constructor del inicio: lista reordenable de secciones editables en línea y vista previa del sitio. */
-export function HomeBuilder({ initial, photos, mediaBaseUrl, projects, onSave, previewPath = '/' }: Props) {
+export function HomeBuilder({ initial, dropped = 0, photos, mediaBaseUrl, projects, onSave, previewPath = '/' }: Props) {
   const [sections, setSections] = useState(initial)
   const [open, setOpen] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
   const [saves, setSaves] = useState(0)
   const [pending, start] = useTransition()
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const focusId = useRef<string | null>(null)
+
+  // Tras añadir, el foco va al botón de la cabecera de la sección nueva.
+  useEffect(() => {
+    if (!focusId.current) return
+    root.current?.querySelector<HTMLElement>(`[data-section-toggle="${focusId.current}"]`)?.focus()
+    focusId.current = null
+  }, [sections])
 
   const replace = (next: StoredSection) => setSections((list) => list.map((s) => (s.id === next.id ? next : s)))
   const add = (type: SectionType) => {
@@ -36,15 +48,21 @@ export function HomeBuilder({ initial, photos, mediaBaseUrl, projects, onSave, p
     setSections((list) => [...list, s])
     setOpen(s.id)
     setMenu(false)
+    focusId.current = s.id
   }
   const reorder = (ids: string[]) => setSections((list) => ids.map((id) => list.find((s) => s.id === id)!))
 
   function save() {
-    const problem = sections.map(sectionProblems).find(Boolean)
+    const problem = sections.map((s) => sectionProblems(s)).find(Boolean)
     if (problem) return setStatus({ ok: false, text: problem })
+    let confirmDrop = false
+    if (dropped > 0) {
+      if (!window.confirm(`${dropped} sección(es) guardadas con datos no válidos se perderán. ¿Guardar de todos modos?`)) return
+      confirmDrop = true
+    }
     setStatus(null)
     start(async () => {
-      const res = await onSave(sections)
+      const res = await onSave(sections, confirmDrop)
       if (res.ok) {
         setSaves((n) => n + 1)
         setStatus({ ok: true, text: 'Borrador guardado. Publícalo con la barra inferior.' })
@@ -72,7 +90,12 @@ export function HomeBuilder({ initial, photos, mediaBaseUrl, projects, onSave, p
 
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_1fr]">
-      <div className="grid content-start gap-6">
+      <div ref={root} className="grid content-start gap-6">
+        {dropped > 0 && (
+          <p role="alert" className="border border-accent p-3 font-mono text-sm text-accent">
+            Hay {dropped} secciones con datos no válidos que se perderán al guardar.
+          </p>
+        )}
         {sections.length === 0 && <p className="font-mono text-sm text-muted">El inicio no tiene secciones. Añade la primera.</p>}
         <SortableList
           label="Secciones del inicio"
@@ -92,7 +115,7 @@ export function HomeBuilder({ initial, photos, mediaBaseUrl, projects, onSave, p
                     <p className="truncate font-mono text-xs text-muted">{summarize(s)}</p>
                   </div>
                   <div className="flex gap-1">
-                    <button type="button" className={smallBtn} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : s.id)}>
+                    <button type="button" data-section-toggle={s.id} className={smallBtn} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : s.id)}>
                       {expanded ? 'Cerrar' : 'Editar'}
                     </button>
                     <button type="button" className={smallBtn} aria-label={`Quitar ${SECTION_LABEL[s.type]}`} onClick={() => setSections((l) => l.filter((x) => x.id !== s.id))}>
@@ -119,15 +142,23 @@ export function HomeBuilder({ initial, photos, mediaBaseUrl, projects, onSave, p
           }}
         />
 
-        <div className="relative flex flex-wrap items-center gap-3">
-          <button type="button" className={smallBtn} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+        <div
+          className="relative flex flex-wrap items-center gap-3"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && menu) {
+              setMenu(false)
+              trigger.current?.focus()
+            }
+          }}
+        >
+          <button ref={trigger} type="button" className={smallBtn} aria-expanded={menu} aria-controls="add-section-list" onClick={() => setMenu((v) => !v)}>
             Añadir sección
           </button>
           {menu && (
-            <ul role="menu" aria-label="Tipos de sección" className="absolute left-0 top-full z-10 mt-1 grid min-w-56 border border-line bg-bg">
+            <ul id="add-section-list" aria-label="Tipos de sección" className="absolute left-0 top-full z-10 mt-1 grid min-w-56 border border-line bg-bg">
               {HOME_SECTION_TYPES.map((t) => (
-                <li key={t} role="none">
-                  <button type="button" role="menuitem" className="min-h-11 w-full px-4 text-left hover:bg-surface hover:text-accent" onClick={() => add(t)}>
+                <li key={t}>
+                  <button type="button" className="min-h-11 w-full px-4 text-left hover:bg-surface hover:text-accent" onClick={() => add(t)}>
                     {SECTION_LABEL[t]}
                   </button>
                 </li>

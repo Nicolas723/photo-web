@@ -22,8 +22,8 @@ async function Builder() {
       </p>
     )
   }
-  const [initial, photos, projects] = data
-  return <HomeBuilder initial={initial} photos={photos} projects={projects} mediaBaseUrl={mediaBaseUrl} onSave={saveHomeDraft} />
+  const [{ sections: initial, dropped }, photos, projects] = data
+  return <HomeBuilder initial={initial} dropped={dropped} photos={photos} projects={projects} mediaBaseUrl={mediaBaseUrl} onSave={saveHomeDraft} />
 }
 
 export default function HomePage() {
