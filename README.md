@@ -56,15 +56,15 @@ Español en `/`, inglés en `/en/...`. Si un texto no tiene versión en inglés,
 
 ## Contenido de muestra
 
-Mientras no exista la base de datos (Fase 3), todo el contenido sale de :
+Mientras no exista la base de datos (Fase 3), todo el contenido sale de `src/content/`:
 
-- : los 6 proyectos (categoría, escena, textos es/en, ficha técnica, vista de galería por defecto y vistas habilitadas).
-- : secciones del inicio (en orden), Sobre mí y Contacto.
-- : ajustes generales (nombre, menú, pie, redes, idiomas activos).
-- : generado por .
+- `seed-projects.ts`: los 6 proyectos (categoría, escena, textos es/en, ficha técnica, vista de galería por defecto y vistas habilitadas).
+- `seed-pages.ts`: secciones del inicio (en orden), Sobre mí y Contacto.
+- `seed.ts`: ajustes generales (nombre, menú, pie, redes, idiomas activos).
+- `sample-photos.json`: generado por `npm run samples`.
 
-Los títulos aceptan saltos de línea () para controlar cómo se parten en las animaciones por líneas.
+Los títulos aceptan saltos de línea (`\n`) para controlar cómo se parten en las animaciones por líneas.
 
 ## Galerías
 
-Cada proyecto elige su vista por defecto y cuáles puede usar el visitante:  (cuadrícula),  (collage),  (filas),  (lista con EXIF),  y  (tira). El lightbox (zoom, teclado, gestos) está siempre disponible y la presentación a pantalla completa se habilita por proyecto. La vista activa queda en la URL ().
+Cada proyecto elige su vista por defecto y cuáles puede usar el visitante: `grid` (cuadrícula), `masonry` (collage), `justified` (filas), `list` (lista con EXIF), `carousel` y `filmstrip` (tira). El lightbox (zoom, teclado, gestos) está siempre disponible y la presentación a pantalla completa se habilita por proyecto. La vista activa queda en la URL (`?vista=`).
