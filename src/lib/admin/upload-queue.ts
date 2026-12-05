@@ -15,6 +15,7 @@ export type FailReason =
   | 'network'
   | 'session'
   | 'already-processing-or-done'
+  | 'gallery-limit'
 
 export const REASON_MESSAGE: Record<FailReason, string> = {
   'unsupported-type': 'Formato no admitido. Usa JPG, PNG o TIFF.',
@@ -27,6 +28,7 @@ export const REASON_MESSAGE: Record<FailReason, string> = {
   network: 'Error de red. Comprueba la conexión e inténtalo de nuevo.',
   session: 'Tu sesión caducó. Vuelve a entrar y pulsa Reintentar.',
   'already-processing-or-done': 'Esta foto ya se está procesando o ya está lista.',
+  'gallery-limit': 'La galería ya tiene el máximo de fotos permitido (Ajustes).',
 }
 
 export const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/tiff']

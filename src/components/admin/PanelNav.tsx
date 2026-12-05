@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 export const PANEL_LINKS = [
   { href: '/admin', label: 'Resumen' },
   { href: '/admin/proyectos', label: 'Proyectos' },
+  { href: '/admin/galerias', label: 'Galerías' },
   { href: '/admin/inicio', label: 'Inicio' },
   { href: '/admin/tema', label: 'Tema' },
   { href: '/admin/textos', label: 'Textos' },

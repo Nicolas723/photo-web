@@ -66,13 +66,16 @@ export async function addPhotos(db: SupabaseClient, projectId: string, photoIds:
   const unique = [...new Set(photoIds)]
   if (unique.length === 0) return { ok: true }
   const [photos, existing, last] = await Promise.all([
-    db.from('photos').select('id').in('id', unique),
+    db.from('photos').select('id, kind').in('id', unique),
     db.from('project_photos').select('photo_id').eq('project_id', projectId),
     db.from('project_photos').select('position').eq('project_id', projectId).order('position', { ascending: false }).limit(1),
   ])
   if (photos.error || existing.error || last.error) return { ok: false, code: 'failed' }
-  const known = new Set((photos.data ?? []).map((r: { id: string }) => r.id))
+  const rows = (photos.data ?? []) as { id: string; kind?: string }[]
+  const known = new Set(rows.map((r) => r.id))
   if (unique.some((id) => !known.has(id))) return { ok: false, code: 'not-found' }
+  // Las fotos de galería son privadas: nunca entran en un proyecto del portafolio.
+  if (rows.some((r) => r.kind !== 'portfolio')) return { ok: false, code: 'invalid' }
   const linked = new Set((existing.data ?? []).map((r: { photo_id: string }) => r.photo_id))
   const fresh = unique.filter((id) => !linked.has(id))
   const start = ((last.data?.[0] as { position: number } | undefined)?.position ?? -1) + 1

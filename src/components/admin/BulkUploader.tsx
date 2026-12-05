@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { addPhotosToProject, type PhotoActionResult } from '@/app/admin/(panel)/proyectos/[id]/fotos/actions'
-import { browserDeps } from '@/lib/admin/upload-browser'
+import { browserDeps, makeBrowserDeps } from '@/lib/admin/upload-browser'
 import { REASON_MESSAGE, createUploadQueue, type FileState, type QueueDeps, type QueueState } from '@/lib/admin/upload-queue'
 import type { UsageSnapshot } from '@/server/media/usage'
 import { UsageMeter } from './UsageMeter'
@@ -38,7 +38,10 @@ const isUsage = (u: unknown): u is UsageSnapshot =>
   !!u && typeof u === 'object' && 'usedBytes' in u && 'limitBytes' in u && 'writeOps' in u && 'writeOpsLimit' in u
 
 type Props = {
-  projectId: string
+  /** Proyecto al que se asignan las fotos subidas. Con `galleryId` no se usa. */
+  projectId?: string
+  /** Galería privada: las fotos se suben ya enlazadas a ella (sin asignación posterior). */
+  galleryId?: string
   /** Sustituibles en tests. */
   deps?: Omit<QueueDeps<File>, 'onReady'>
   onAdd?: (projectId: string, photoIds: string[]) => Promise<PhotoActionResult>
@@ -46,7 +49,7 @@ type Props = {
 }
 
 /** Subida masiva: zona de arrastre + selector, cola de un archivo a la vez y asignación automática al proyecto. */
-export function BulkUploader({ projectId, deps = browserDeps, onAdd = addPhotosToProject, onAssigned }: Props) {
+export function BulkUploader({ projectId = '', galleryId, deps, onAdd = addPhotosToProject, onAssigned }: Props) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -65,9 +68,11 @@ export function BulkUploader({ projectId, deps = browserDeps, onAdd = addPhotosT
   const [queue] = useState(() =>
     createUploadQueue<File>(
       {
-        ...deps,
+        ...(deps ?? (galleryId ? makeBrowserDeps(galleryId) : browserDeps)),
         async onReady(photoId) {
           const cur = latest.current
+          // En una galería la foto ya quedó enlazada al pedir la subida: solo se refresca la lista.
+          if (galleryId) return cur.onAssigned()
           const r = await cur.onAdd(cur.projectId, [photoId])
           if (!r.ok) {
             setUnassigned((ids) => [...ids, photoId])

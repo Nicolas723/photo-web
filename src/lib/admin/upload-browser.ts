@@ -1,7 +1,7 @@
 import { UploadError, type FailReason, type ProcessOutcome, type QueueDeps } from './upload-queue'
 
 const KNOWN: FailReason[] = [
-  'unsupported-type', 'too-large', 'storage-limit', 'ops-limit', 'unreadable', 'unsupported', 'missing', 'network', 'session', 'already-processing-or-done',
+  'unsupported-type', 'too-large', 'storage-limit', 'ops-limit', 'unreadable', 'unsupported', 'missing', 'network', 'session', 'already-processing-or-done', 'gallery-limit',
 ]
 const asReason = (v: unknown, fallback: FailReason): FailReason => (KNOWN.includes(v as FailReason) ? (v as FailReason) : fallback)
 
@@ -14,13 +14,13 @@ async function json(res: Response): Promise<Record<string, unknown>> {
 }
 
 /** Pide la URL firmada a /api/admin/uploads (el navegador envía el Origin en el POST). */
-export async function presignRequest(file: File, fetchFn: typeof fetch = fetch): Promise<{ photoId: string; uploadUrl: string }> {
+export async function presignRequest(file: File, fetchFn: typeof fetch = fetch, galleryId?: string): Promise<{ photoId: string; uploadUrl: string }> {
   let res: Response
   try {
     res = await fetchFn('/api/admin/uploads', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ filename: file.name, contentType: file.type, bytes: file.size }),
+      body: JSON.stringify({ filename: file.name, contentType: file.type, bytes: file.size, ...(galleryId ? { galleryId } : {}) }),
     })
   } catch {
     throw new UploadError('network')
@@ -67,8 +67,13 @@ export function putWithProgress(url: string, file: File, onProgress: (pct: numbe
   })
 }
 
-export const browserDeps: Omit<QueueDeps<File>, 'onReady'> = {
-  presign: (file) => presignRequest(file),
-  put: putWithProgress,
-  process: (photoId) => processRequest(photoId),
+/** Dependencias de la cola; con `galleryId` las fotos se suben ya enlazadas a esa galería. */
+export function makeBrowserDeps(galleryId?: string): Omit<QueueDeps<File>, 'onReady'> {
+  return {
+    presign: (file) => presignRequest(file, fetch, galleryId),
+    put: putWithProgress,
+    process: (photoId) => processRequest(photoId),
+  }
 }
+
+export const browserDeps: Omit<QueueDeps<File>, 'onReady'> = makeBrowserDeps()

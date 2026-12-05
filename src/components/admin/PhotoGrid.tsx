@@ -9,9 +9,12 @@ import {
   updatePhotoAlt,
   type PhotoActionResult,
 } from '@/app/admin/(panel)/proyectos/[id]/fotos/actions'
-import type { ProjectPhoto } from '@/server/admin/project-photos'
+import type { ProjectPhoto as BasePhoto } from '@/server/admin/project-photos'
 import { LocalizedField } from './LocalizedField'
 import { SortableList } from './SortableList'
+
+/** Foto de la rejilla; en galerías llega con una miniatura firmada (`thumbUrl`). */
+type ProjectPhoto = BasePhoto & { thumbUrl?: string }
 
 const btn =
   'inline-flex min-h-11 items-center justify-center border border-line px-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent hover:text-accent aria-pressed:border-accent aria-pressed:text-accent'
@@ -23,7 +26,7 @@ const ERROR_COPY: Record<string, string> = {
   'not-found': 'La foto ya no existe. Recarga la página.',
   failed: 'No se pudo guardar. Inténtalo de nuevo.',
 }
-const ORDER_MISMATCH = 'El orden no coincide con las fotos del proyecto. Recarga la página.'
+const ORDER_MISMATCH = 'El orden no coincide con las fotos de la lista. Recarga la página.'
 const copy = (code: string) => ERROR_COPY[code] ?? ERROR_COPY.failed
 
 type Actions = {
@@ -35,7 +38,10 @@ type Actions = {
 }
 
 type Props = Partial<Actions> & {
+  /** Id del proyecto, o de la galería con `variant="gallery"` (las acciones reciben ese id). */
   projectId: string
+  /** `gallery`: sin texto alternativo ni portada; las miniaturas vienen en `thumbUrl`. */
+  variant?: 'project' | 'gallery'
   photos: ProjectPhoto[]
   /** Base pública de los derivados (NEXT_PUBLIC_MEDIA_BASE_URL). */
   mediaBaseUrl: string
@@ -47,13 +53,14 @@ type ItemProps = {
   photo: ProjectPhoto
   index: number
   src: string
+  gallery: boolean
   saveAlt: (photo: ProjectPhoto, alt: { es: string; en: string }) => Promise<PhotoActionResult>
   onCover: () => void
   onRemove: () => void
   onDelete: () => void
 }
 
-function PhotoItem({ photo, index, src, saveAlt, onCover, onRemove, onDelete }: ItemProps) {
+function PhotoItem({ photo, index, src, gallery, saveAlt, onCover, onRemove, onDelete }: ItemProps) {
   const [status, setStatus] = useState('')
   const [failed, setFailed] = useState(false)
   const [missing, setMissing] = useState(!photo.alt.es.trim())
@@ -79,7 +86,7 @@ function PhotoItem({ photo, index, src, saveAlt, onCover, onRemove, onDelete }: 
 
   return (
     <div className="grid gap-3 md:grid-cols-[8rem_1fr]">
-      {photo.status === 'ready' ? (
+      {photo.status === 'ready' && src ? (
         // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada (480 px webp) servida desde R2
         <img src={src} alt={photo.alt.es || `Foto ${index + 1}`} width={128} height={96} className="h-24 w-32 object-cover" />
       ) : (
@@ -89,6 +96,7 @@ function PhotoItem({ photo, index, src, saveAlt, onCover, onRemove, onDelete }: 
       )}
       <div className="grid gap-3">
         <p className="break-all font-mono text-xs text-muted">{photo.name}</p>
+        {!gallery && (
         <form
           className="grid gap-3"
           onSubmit={(e) => {
@@ -109,17 +117,22 @@ function PhotoItem({ photo, index, src, saveAlt, onCover, onRemove, onDelete }: 
             </p>
           </div>
         </form>
-        {missing && <p className="font-mono text-sm text-accent">Falta texto alternativo</p>}
+        )}
+        {!gallery && missing && <p className="font-mono text-sm text-accent">Falta texto alternativo</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={btn} aria-pressed={photo.isCover} onClick={onCover}>
-            Portada
-          </button>
+          {!gallery && (
+            <button type="button" className={btn} aria-pressed={photo.isCover} onClick={onCover}>
+              Portada
+            </button>
+          )}
           <button type="button" className={btn} onClick={onRemove}>
-            Quitar del proyecto
+            {gallery ? 'Quitar de la galería' : 'Quitar del proyecto'}
           </button>
-          <button type="button" className={btn} onClick={onDelete}>
-            Borrar foto
-          </button>
+          {!gallery && (
+            <button type="button" className={btn} onClick={onDelete}>
+              Borrar foto
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -129,6 +142,7 @@ function PhotoItem({ photo, index, src, saveAlt, onCover, onRemove, onDelete }: 
 /** Lista reordenable de las fotos del proyecto con texto alternativo, portada, quitar y borrar. */
 export function PhotoGrid({
   projectId,
+  variant = 'project',
   photos: initial,
   mediaBaseUrl,
   onReorder = reorderProjectPhotos,
@@ -139,6 +153,7 @@ export function PhotoGrid({
   confirmFn = (m) => window.confirm(m),
   debounceMs = 600,
 }: Props) {
+  const gallery = variant === 'gallery'
   const [photos, setPhotos] = useState(initial)
   const [seen, setSeen] = useState(initial)
   const [status, setStatus] = useState('')
@@ -211,14 +226,14 @@ export function PhotoGrid({
   function remove(p: ProjectPhoto) {
     // Sin otros usos, el servidor borra la foto del todo (recupera su espacio): se pide confirmación.
     const willDelete = !p.usedElsewhere
-    if (willDelete && !confirmFn('Esta foto no se usa en ningún otro sitio: se borrará.')) return
+    if (willDelete && !confirmFn(gallery ? 'Esta foto solo está en esta galería: se borrará del todo.' : 'Esta foto no se usa en ningún otro sitio: se borrará.')) return
     start(async () => {
       await flushReorder()
       const r = await onRemove(projectId, p.photoId)
       fail(r)
       if (r.ok) {
         setPhotos((list) => list.filter((x) => x.photoId !== p.photoId))
-        setStatus(willDelete ? 'Foto borrada' : 'Foto quitada del proyecto')
+        setStatus(willDelete ? 'Foto borrada' : gallery ? 'Foto quitada de la galería' : 'Foto quitada del proyecto')
       }
     })
   }
@@ -244,11 +259,11 @@ export function PhotoGrid({
     })
   }
 
-  if (photos.length === 0) return <p className="font-mono text-sm text-muted">Este proyecto todavía no tiene fotos.</p>
+  if (photos.length === 0) return <p className="font-mono text-sm text-muted">{gallery ? 'Esta galería todavía no tiene fotos.' : 'Este proyecto todavía no tiene fotos.'}</p>
   const missing = photos.filter((p) => !p.alt.es.trim()).length
   return (
     <div className="grid gap-4">
-      {missing > 0 && (
+      {!gallery && missing > 0 && (
         <p className="font-mono text-sm text-muted">
           {missing === 1 ? '1 foto sin texto alternativo' : `${missing} fotos sin texto alternativo`}: hace falta en todas para publicar el proyecto.
         </p>
@@ -262,13 +277,14 @@ export function PhotoGrid({
         items={photos}
         getId={(p) => p.photoId}
         getLabel={(p) => p.name}
-        label="Fotos del proyecto"
+        label={gallery ? 'Fotos de la galería' : 'Fotos del proyecto'}
         onReorder={reorder}
         renderItem={(p, i) => (
           <PhotoItem
             photo={p}
             index={i}
-            src={`${mediaBaseUrl}/p/${p.photoId}/480.webp`}
+            src={gallery ? (p.thumbUrl ?? '') : `${mediaBaseUrl}/p/${p.photoId}/480.webp`}
+            gallery={gallery}
             saveAlt={saveAlt}
             onCover={() => cover(p)}
             onRemove={() => remove(p)}
