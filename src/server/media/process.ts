@@ -81,18 +81,26 @@ export async function processPhoto(
     throw new MediaProcessingError('missing', 'No se encontró el archivo original en el almacenamiento.')
   }
 
-  const base = sharp(original, { limitInputPixels: opts.limitInputPixels ?? MAX_PIXELS }).rotate()
+  if (original.length === 0) throw decodeError(new Error('Input Buffer is empty'))
+
+  const limit = { limitInputPixels: opts.limitInputPixels ?? MAX_PIXELS }
   let width: number
   let height: number
+  // Pasada intermedia: única decodificación del original para todos los derivados.
+  let mid: { data: Buffer; info: sharp.OutputInfo } | null
   try {
-    const meta = await sharp(original, { limitInputPixels: opts.limitInputPixels ?? MAX_PIXELS }).metadata()
+    const meta = await sharp(original, limit).metadata()
     if (!meta.width || !meta.height) throw new Error('sin dimensiones')
     // Orientaciones EXIF 5-8 giran la imagen 90°.
     const swap = (meta.orientation ?? 1) >= 5
     width = swap ? meta.height : meta.width
     height = swap ? meta.width : meta.height
-    // Fuerza la decodificación para detectar el límite de píxeles o archivos corruptos.
-    await base.clone().resize({ width: 16 }).raw().toBuffer()
+    mid = await sharp(original, limit)
+      .rotate()
+      .toColorspace('srgb')
+      .resize({ width: Math.min(width, 2400), withoutEnlargement: true })
+      .raw()
+      .toBuffer({ resolveWithObject: true })
   } catch (e) {
     throw decodeError(e)
   }
@@ -106,36 +114,50 @@ export async function processPhoto(
       throw decodeError(e)
     }
   }
+  const fromMid = () => {
+    if (!mid) throw new Error('intermedio liberado')
+    return sharp(mid.data, { raw: mid.info })
+  }
 
   for (const w of availableWidths({ width })) {
-    const pipe = () => base.clone().resize({ width: w, withoutEnlargement: true }).toColorspace('srgb')
     const avifKey = publicDerivativeKey(input.photoId, w, 'avif')
-    await storage.put('public', avifKey, await encode(() => pipe().avif({ quality: 55 }).toBuffer()), 'image/avif')
+    await storage.put(
+      'public',
+      avifKey,
+      await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).avif({ quality: 55 }).toBuffer()),
+      'image/avif',
+    )
     publicKeys.push(avifKey)
     const webpKey = publicDerivativeKey(input.photoId, w, 'webp')
-    await storage.put('public', webpKey, await encode(() => pipe().webp({ quality: 78 }).toBuffer()), 'image/webp')
+    await storage.put(
+      'public',
+      webpKey,
+      await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()),
+      'image/webp',
+    )
     publicKeys.push(webpKey)
   }
 
-  const blur = await encode(() => base.clone().resize({ width: 16 }).toColorspace('srgb').webp({ quality: 40 }).toBuffer())
+  const blur = await encode(() => fromMid().resize({ width: 16 }).webp({ quality: 40 }).toBuffer())
   const blurDataURL = `data:image/webp;base64,${blur.toString('base64')}`
 
   const webKey = downloadKey(input.photoId, 'web')
   const web = await encode(() =>
-    base
-      .clone()
+    fromMid()
       .resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true })
-      .toColorspace('srgb')
       .jpeg({ quality: 85 })
       .toBuffer(),
   )
   await storage.put('private', webKey, web, 'image/jpeg')
   privateKeys.push(webKey)
+  mid = null // libera el intermedio antes de la pasada a resolución completa
 
   const hasFullJpg = input.mime !== 'image/jpeg'
   if (hasFullJpg) {
     const fullKey = downloadKey(input.photoId, 'full')
-    const full = await encode(() => base.clone().keepIccProfile().jpeg({ quality: 95 }).toBuffer())
+    const full = await encode(() =>
+      sharp(original, limit).rotate().keepIccProfile().jpeg({ quality: 95 }).toBuffer(),
+    )
     await storage.put('private', fullKey, full, 'image/jpeg')
     privateKeys.push(fullKey)
   }

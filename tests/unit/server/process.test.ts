@@ -99,3 +99,9 @@ describe('processPhoto', () => {
     await expect(processPhoto({ photoId: 'j', originalKey: 'originals/j/x', mime: 'image/jpeg' }, s)).rejects.toBe(boom)
   })
 })
+
+describe('processPhoto: buffer vacío', () => {
+  it('original de cero bytes → unreadable', async () => {
+    await expect(run('z', 'image/jpeg', Buffer.alloc(0))).rejects.toMatchObject({ reason: 'unreadable' })
+  })
+})
