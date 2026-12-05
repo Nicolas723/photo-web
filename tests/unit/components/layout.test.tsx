@@ -70,3 +70,21 @@ describe('LocaleSwitch', () => {
     expect(screen.getByRole('link', { name: /english/i })).toHaveAttribute('href', '/en/trabajo')
   })
 })
+
+describe('LocaleSwitch desde inglés', () => {
+  it('vuelve a la ruta en español', async () => {
+    const nav = await import('next/navigation')
+    vi.spyOn(nav, 'usePathname').mockReturnValue('/en/trabajo')
+    render(<LocaleSwitch locale="en" enabledLocales={['es', 'en']} />)
+    expect(screen.getByRole('link', { name: /español/i })).toHaveAttribute('href', '/trabajo')
+  })
+})
+
+describe('LocaleSwitch con ruta interna reescrita', () => {
+  it('ignora el prefijo /es interno del prerender', async () => {
+    const nav = await import('next/navigation')
+    vi.spyOn(nav, 'usePathname').mockReturnValue('/es/trabajo')
+    render(<LocaleSwitch locale="es" enabledLocales={['es', 'en']} />)
+    expect(screen.getByRole('link', { name: /english/i })).toHaveAttribute('href', '/en/trabajo')
+  })
+})

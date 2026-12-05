@@ -1,8 +1,7 @@
 'use client'
 
-import { TransitionLink as Link } from '@/components/motion/TransitionLink'
 import { usePathname } from 'next/navigation'
-import { DEFAULT_LOCALE, type Locale } from '@/i18n/config'
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/i18n/config'
 import { localePath } from '@/i18n/localize'
 
 const LABEL: Record<Locale, { short: string; long: string }> = {
@@ -12,7 +11,9 @@ const LABEL: Record<Locale, { short: string; long: string }> = {
 
 /** Quita el prefijo de idioma de la ruta visible. */
 function basePath(pathname: string): string {
-  const m = pathname.match(/^\/(en)(\/.*)?$/)
+  // Incluye el idioma por defecto: durante el prerender la ruta es la interna (/es/...).
+  const prefixed = LOCALES.join('|')
+  const m = pathname.match(new RegExp(`^/(${prefixed})(/.*)?$`))
   return m ? m[2] || '/' : pathname
 }
 
@@ -25,7 +26,8 @@ export function LocaleSwitch({ locale, enabledLocales }: { locale: Locale; enabl
     <span className="inline-flex items-center gap-2 font-mono text-xs">
       <span aria-current="true">{LABEL[locale].short}</span>
       {others.map((l) => (
-        <Link
+        // <a> nativo: cambiar de idioma cambia el layout raíz [lang] y exige una carga completa.
+        <a
           key={l}
           href={l === DEFAULT_LOCALE ? base : localePath(base, l)}
           hrefLang={l}
@@ -34,7 +36,7 @@ export function LocaleSwitch({ locale, enabledLocales }: { locale: Locale; enabl
           className="inline-flex min-h-11 min-w-11 items-center justify-center opacity-60 transition-opacity hover:opacity-100"
         >
           {LABEL[l].short}
-        </Link>
+        </a>
       ))}
     </span>
   )

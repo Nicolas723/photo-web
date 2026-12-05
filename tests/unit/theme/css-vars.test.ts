@@ -21,3 +21,9 @@ it('espaciado y escala de movimiento según tokens', () => {
   expect(v['--space-unit']).toBe('1.375rem')
   expect(v['--motion-scale']).toBe('0')
 })
+
+it('el CSS global anula la escala de movimiento con reduced motion', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync('src/app/globals.css', 'utf8')
+  expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*--motion-scale: 0/)
+})

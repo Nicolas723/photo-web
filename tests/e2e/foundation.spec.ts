@@ -95,3 +95,18 @@ test('menú móvil: el panel no hereda el modo de mezcla del encabezado', async 
   })
   expect(blended).toBe(false)
 })
+
+test('cambio de idioma conserva la página', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'selector del encabezado solo en escritorio; cubierto aquí')
+  await page.goto('/trabajo')
+  await page.getByRole('banner').getByRole('link', { name: 'English' }).click()
+  await expect(page).toHaveURL('/en/trabajo')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.locator('[data-curtain]')).toHaveCSS('transform', HIDDEN)
+})
+
+test('404 propia', async ({ page }) => {
+  const r = await page.goto('/no-existe')
+  expect(r?.status()).toBe(404)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('404')
+})

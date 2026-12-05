@@ -72,3 +72,18 @@ body {
   margin-inline: auto;
   padding-inline: calc(var(--space-unit) * 1.5);
 }
+
+/* Movimiento reducido: gana siempre sobre la intensidad configurada. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-scale: 0;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

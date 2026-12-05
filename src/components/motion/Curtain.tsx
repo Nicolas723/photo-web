@@ -10,6 +10,8 @@ type CurtainApi = {
   /** Marca que hay una navegación en curso iniciada por TransitionLink. */
   beginNavigation(): number
   isCurrentNavigation(id: number): boolean
+  /** Id de la navegación más reciente. */
+  latestNavigation(): number
   /** Devuelve true una sola vez tras una navegación (para mover el foco al h1). */
   consumeNavigation(): boolean
 }
@@ -74,6 +76,7 @@ export function CurtainProvider({ children }: { children: ReactNode }) {
         return ++navId.current
       },
       isCurrentNavigation: (id) => id === navId.current,
+      latestNavigation: () => navId.current,
       consumeNavigation: () => {
         const v = pendingFocus.current
         pendingFocus.current = false
@@ -104,6 +107,7 @@ const NOOP: CurtainApi = {
   reveal: () => Promise.resolve(),
   beginNavigation: () => ++fallbackNav,
   isCurrentNavigation: (id) => id === fallbackNav,
+  latestNavigation: () => fallbackNav,
   consumeNavigation: () => false,
 }
 

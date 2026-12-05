@@ -7,6 +7,7 @@ import type { SiteSettings } from '@/content/types'
 import type { Locale } from '@/i18n/config'
 import { localePath, t } from '@/i18n/localize'
 import { UI } from '@/i18n/ui'
+import { startSmoothScroll, stopSmoothScroll } from '@/components/motion/SmoothScroll'
 import { navItems } from './nav-items'
 
 export function MobileMenu({ settings, locale }: { settings: SiteSettings; locale: Locale }) {
@@ -27,6 +28,7 @@ export function MobileMenu({ settings, locale }: { settings: SiteSettings; local
     panel?.querySelector<HTMLElement>('a,button')?.focus()
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    stopSmoothScroll()
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -50,6 +52,7 @@ export function MobileMenu({ settings, locale }: { settings: SiteSettings; local
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = prevOverflow
+      startSmoothScroll()
     }
   }, [open, close])
 

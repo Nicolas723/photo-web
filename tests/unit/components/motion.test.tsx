@@ -86,6 +86,22 @@ describe('TransitionLink', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
+  it('enlace a la misma ruta con hash no cubre ni hace push', async () => {
+    mockMatchMedia(true)
+    render(<Providers><TransitionLink href="/#seccion">x</TransitionLink></Providers>)
+    fireEvent.click(screen.getByText('x'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('enlace a la misma ruta con query no cubre ni hace push', async () => {
+    mockMatchMedia(true)
+    render(<Providers><TransitionLink href="/?categoria=eventos">x</TransitionLink></Providers>)
+    fireEvent.click(screen.getByText('x'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(push).not.toHaveBeenCalled()
+  })
+
   it('la cortina existe y es decorativa', () => {
     mockMatchMedia(false)
     const { container } = render(<Providers>x</Providers>)

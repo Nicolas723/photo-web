@@ -11,5 +11,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next|api)[^.]*)'],
+  matcher: ['/((?!_next/|api/)[^.]*)'], // = PROXY_MATCHER en src/i18n/routing.ts
 }

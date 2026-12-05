@@ -13,6 +13,15 @@ export function scrollToTopNow() {
   else window.scrollTo(0, 0)
 }
 
+/** Pausa el scroll suave (p. ej. con un diálogo abierto). */
+export function stopSmoothScroll() {
+  instance?.stop()
+}
+
+export function startSmoothScroll() {
+  instance?.start()
+}
+
 export function SmoothScroll() {
   const { scale } = useMotion()
 

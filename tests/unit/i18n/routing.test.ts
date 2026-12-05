@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { routeLocale } from '@/i18n/routing'
+import { matchesProxy, routeLocale } from '@/i18n/routing'
 
 it('reescribe español sin prefijo', () => {
   expect(routeLocale('/', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es' })
@@ -23,4 +23,13 @@ it('prefijo /es explícito redirige a la url canónica', () => {
 
 it('no confunde rutas que empiezan por "en"', () => {
   expect(routeLocale('/encuentro', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es/encuentro' })
+})
+
+it('matcher: excluye internos, no rutas parecidas', () => {
+  expect(matchesProxy('/')).toBe(true)
+  expect(matchesProxy('/apiario')).toBe(true)
+  expect(matchesProxy('/_nextfoo')).toBe(true)
+  expect(matchesProxy('/api/x')).toBe(false)
+  expect(matchesProxy('/_next/static/a.js')).toBe(false)
+  expect(matchesProxy('/logo.svg')).toBe(false)
 })

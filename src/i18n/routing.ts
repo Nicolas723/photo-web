@@ -20,3 +20,11 @@ export function routeLocale(pathname: string, enabledLocales: Locale[]): RouteDe
   }
   return { kind: 'next' }
 }
+
+/** Debe coincidir con `config.matcher` de src/proxy.ts (allí tiene que ser un literal estático). */
+export const PROXY_MATCHER = '/((?!_next/|api/)[^.]*)'
+
+/** Equivalente en JS del matcher: rutas internas y archivos con extensión no pasan por el proxy. */
+export function matchesProxy(pathname: string): boolean {
+  return /^\/((?!_next\/|api\/)[^.]*)$/.test(pathname)
+}
