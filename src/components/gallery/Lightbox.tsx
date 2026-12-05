@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Photo } from '@/content/model'
 import type { Locale } from '@/i18n/config'
@@ -17,13 +17,14 @@ type Props = {
   locale: Locale
   onClose(): void
   onIndexChange(index: number): void
+  footer?: ReactNode
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const btn =
   'inline-flex min-h-11 min-w-11 items-center justify-center font-mono text-xs uppercase tracking-widest text-text transition-colors hover:text-accent'
 
-export function Lightbox({ photos, index, locale, onClose, onIndexChange }: Props) {
+export function Lightbox({ photos, index, locale, onClose, onIndexChange, footer }: Props) {
   const ui = UI[locale]
   const panel = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(false)
@@ -122,6 +123,7 @@ export function Lightbox({ photos, index, locale, onClose, onIndexChange }: Prop
         <span className="text-text">{t(photo.alt, locale)}</span>
         {meta.length > 0 && <span> · {meta.join(' · ')}</span>}
       </div>
+      {footer && <div className="px-4 pb-3">{footer}</div>}
     </div>,
     document.body,
   )

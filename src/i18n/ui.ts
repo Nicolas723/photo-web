@@ -20,6 +20,8 @@ export const UI = {
     gallery: 'Galería',
     carousel: 'carrusel',
     photo: 'Foto',
+    select: 'Seleccionar',
+    deselect: 'Quitar de la selección',
   },
   en: {
     mainNav: 'Main navigation',
@@ -39,5 +41,7 @@ export const UI = {
     gallery: 'Gallery',
     carousel: 'carousel',
     photo: 'Photo',
+    select: 'Select',
+    deselect: 'Remove from selection',
   },
 } satisfies Record<Locale, Record<string, string>>

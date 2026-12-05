@@ -18,8 +18,15 @@ it('firma la subida al bucket privado por 15 minutos', async () => {
 it('la descarga fuerza attachment con el nombre', async () => {
   stubEnv(fullEnv())
   const url = new URL(await presignDownload('private', 'd/abc/full.jpg', 'boda-01.jpg'))
-  expect(url.searchParams.get('response-content-disposition')).toBe('attachment; filename="boda-01.jpg"')
+  expect(url.searchParams.get('response-content-disposition')).toBe(`attachment; filename="boda-01.jpg"; filename*=UTF-8''boda-01.jpg`)
   expect(url.searchParams.get('X-Amz-Expires')).toBe('300')
+})
+it('la descarga codifica nombres no ASCII con filename* y respaldo ASCII', async () => {
+  stubEnv(fullEnv())
+  const url = new URL(await presignDownload('private', 'd/abc/full.jpg', 'año "nuevo".jpg'))
+  expect(url.searchParams.get('response-content-disposition')).toBe(
+    `attachment; filename="a_o _nuevo_.jpg"; filename*=UTF-8''a%C3%B1o%20%22nuevo%22.jpg`,
+  )
 })
 it('la subida firma content-length (único límite real de 100 MB y del cupo)', async () => {
   stubEnv(fullEnv())

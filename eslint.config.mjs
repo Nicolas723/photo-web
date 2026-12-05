@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Material local de trabajo y resultados de pruebas.
     ".superpowers/**",
+    // Service worker del ZIP: generado por scripts/build-zip-sw.mjs.
+    "public/g-zip-sw.js",
     "test-results/**",
     "playwright-report/**",
   ]),

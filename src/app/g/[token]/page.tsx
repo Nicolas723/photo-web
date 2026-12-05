@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import { ExpiredNotice } from '@/components/gallery-private/ExpiredNotice'
 import { PasswordGate } from '@/components/gallery-private/PasswordGate'
+import type { DownloadablePhoto } from '@/components/gallery-private/DownloadPanel'
 import { PrivateGallery } from '@/components/gallery-private/PrivateGallery'
 import type { Photo, ViewId } from '@/content/model'
 import { getPublishedSource } from '@/content/source'
@@ -50,30 +51,39 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
     )
   }
 
-  const photos = await loadPhotos(db, row.id, locale)
+  const { photos, downloadable } = await loadPhotos(db, row.id, locale)
   const g = (row.gallery ?? {}) as { defaultView?: ViewId; enabledViews?: ViewId[] }
   const enabledViews = g.enabledViews?.filter((v) => VIEW_IDS.includes(v)) ?? []
   const views = enabledViews.length ? enabledViews : [...VIEW_IDS]
   const defaultView = g.defaultView && views.includes(g.defaultView) ? g.defaultView : views[0]
   return (
     <>
-            <PrivateGallery clientName={row.client_name} photos={photos} locale={locale} defaultView={defaultView} enabledViews={views} />
+            <PrivateGallery
+        token={token}
+        clientName={row.client_name}
+        photos={photos}
+        downloadable={downloadable}
+        downloadFormats={row.download_formats}
+        locale={locale}
+        defaultView={defaultView}
+        enabledViews={views}
+      />
     </>
   )
 }
 
-type PhotoRow = { position: number; photos: { id: string; width: number | null; height: number | null; blur_data_url: string | null; status: string } | null }
+type PhotoRow = { position: number; photos: { id: string; width: number | null; height: number | null; blur_data_url: string | null; status: string; has_full_jpg: boolean } | null }
 
 /** Fotos listas en orden; las URLs firmadas se construyen en cada petición y no se guardan. */
-async function loadPhotos(db: ReturnType<typeof createSupabaseAdminClient>, galleryId: string, locale: 'es' | 'en'): Promise<Photo[]> {
+async function loadPhotos(db: ReturnType<typeof createSupabaseAdminClient>, galleryId: string, locale: 'es' | 'en'): Promise<{ photos: Photo[]; downloadable: DownloadablePhoto[] }> {
   const { data, error } = await db
     .from('gallery_photos')
-    .select('position, photos(id, width, height, blur_data_url, status)')
+    .select('position, photos(id, width, height, blur_data_url, status, has_full_jpg)')
     .eq('gallery_id', galleryId)
     .order('position')
   if (error) throw new Error('gallery-photos-failed')
   const rows = ((data ?? []) as unknown as PhotoRow[]).filter((r) => r.photos?.status === 'ready' && r.photos.width && r.photos.height)
-  return Promise.all(
+  const photos = await Promise.all(
     rows.map(async (r, i) => {
       const p = r.photos!
       const width = p.width!
@@ -91,4 +101,5 @@ async function loadPhotos(db: ReturnType<typeof createSupabaseAdminClient>, gall
       }
     }),
   )
+  return { photos, downloadable: rows.map((r) => ({ id: r.photos!.id, hasFull: r.photos!.has_full_jpg })) }
 }

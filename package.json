@@ -16,7 +16,9 @@
     "seed:import": "tsx --conditions=react-server --env-file=.env.local scripts/import-seed.ts",
     "admin:create": "tsx --conditions=react-server --env-file=.env.local scripts/create-admin.ts",
     "media:cache-headers": "tsx --conditions=react-server --env-file=.env.local scripts/set-cache-headers.ts",
-    "test:integration": "vitest run --config vitest.integration.config.mts"
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "build:zip-sw": "node scripts/build-zip-sw.mjs",
+    "prebuild": "npm run build:zip-sw"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
@@ -27,6 +29,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "ai": "^7.1.1",
+    "client-zip": "^2.6.0",
     "exifr": "^7.1.3",
     "gsap": "^3.15.1",
     "lenis": "^1.3.30",
@@ -50,6 +53,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "jsdom": "^31.0.1",

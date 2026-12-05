@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { GallerySettings, Photo, ViewId } from '@/content/model'
 import type { Locale } from '@/i18n/config'
 import { resolveViews } from '@/lib/gallery/views'
@@ -9,6 +9,7 @@ import { useSearchParam, writeSearchParam } from '@/lib/url-state'
 import { useMotion } from '@/components/motion/MotionProvider'
 import { UI } from '@/i18n/ui'
 import { Lightbox } from './Lightbox'
+import { SelectionContext, type Selection } from './selection'
 import { Slideshow } from './Slideshow'
 import { ViewSwitcher } from './ViewSwitcher'
 import { CarouselView } from './views/CarouselView'
@@ -22,14 +23,24 @@ type Props = {
   photos: Photo[]
   settings: GallerySettings
   locale: Locale
+  /** Modo de selección (galerías privadas): un clic marca la foto en vez de abrirla. */
+  selection?: Selection
+  /** Contenido extra al pie del lightbox para la foto abierta (p. ej. descarga). */
+  lightboxFooter?: (photo: Photo) => ReactNode
 }
 
 export const VIEW_PARAM = 'vista'
 
-export function Gallery({ photos, settings, locale }: Props) {
+export function Gallery({ photos, settings, locale, selection, lightboxFooter }: Props) {
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [slideshow, setSlideshow] = useState(false)
-  const onOpen = useCallback((i: number) => setLightbox(i), [])
+  const onOpen = useCallback(
+    (i: number) => {
+      if (selection?.active) selection.onToggle(photos[i].id)
+      else setLightbox(i)
+    },
+    [selection, photos],
+  )
   const requested = useSearchParam(VIEW_PARAM)
   const { current, enabled } = resolveViews(settings, requested)
   const { scale } = useMotion()
@@ -81,6 +92,7 @@ export function Gallery({ photos, settings, locale }: Props) {
           </button>
         )}
       </div>
+      <SelectionContext.Provider value={selection ?? null}>
       <div ref={container} data-gallery-view={current}>
         {current === 'grid' && <GridView {...view} columns={settings.gridColumns} />}
         {current === 'masonry' && <MasonryView {...view} />}
@@ -89,8 +101,11 @@ export function Gallery({ photos, settings, locale }: Props) {
         {current === 'carousel' && <CarouselView {...view} />}
         {current === 'filmstrip' && <FilmstripView {...view} />}
       </div>
+      </SelectionContext.Provider>
       {lightbox !== null && (
-        <Lightbox photos={photos} index={lightbox} locale={locale} onClose={() => setLightbox(null)} onIndexChange={setLightbox} />
+        <Lightbox photos={photos} index={lightbox} locale={locale} onClose={() => setLightbox(null)} onIndexChange={setLightbox}
+          footer={lightboxFooter?.(photos[lightbox])}
+        />
       )}
       {slideshow && <Slideshow photos={photos} startIndex={0} locale={locale} onClose={() => setSlideshow(false)} />}
     </div>

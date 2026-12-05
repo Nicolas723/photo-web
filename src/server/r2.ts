@@ -75,13 +75,15 @@ export function presignDownload(
   expiresIn = 300,
 ): Promise<string> {
   const env = requireEnv()
-  const safe = filename.replace(/["\\\r\n]/g, '_')
+  // Respaldo ASCII + `filename*` (RFC 5987) para nombres con acentos u otros caracteres.
+  const ascii = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\;]/g, '_')
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
   return getSignedUrl(
     r2Client(),
     new GetObjectCommand({
       Bucket: bucketName(env, bucket),
       Key: key,
-      ResponseContentDisposition: `attachment; filename="${safe}"`,
+      ResponseContentDisposition: `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
     }),
     { expiresIn },
   )
