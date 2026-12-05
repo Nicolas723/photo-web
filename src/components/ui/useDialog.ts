@@ -28,6 +28,13 @@ export function useDialog(ref: RefObject<HTMLElement | null>, onClose: () => voi
     stopSmoothScroll()
 
     const handler = (e: KeyboardEvent) => {
+      // Un <dialog> nativo abierto encima (p. ej. el de nombre sobre el visor) se gestiona solo:
+      // sus teclas no son de este panel (Escape, Tab, flechas, +/-).
+      const target = e.target
+      if (target instanceof Element) {
+        const other = target.closest('dialog[open]')
+        if (other && !other.contains(panel)) return
+      }
       if (e.key === 'Escape') {
         e.preventDefault()
         closeRef.current()
