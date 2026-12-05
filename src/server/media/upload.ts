@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { PhotoRow } from '../db/types'
 import { originalKey } from './keys'
 import { MediaProcessingError, processPhoto } from './process'
+import { parseWatermark, type Watermark } from './watermark'
 import type { MediaStorage } from './storage'
 import { checkUploadAllowed, getUsage, recordWriteOps, type UsageSnapshot } from './usage'
 
@@ -12,7 +13,7 @@ export type AllowedMime = (typeof ALLOWED_MIME)[number]
 export const MAX_UPLOAD_BYTES = 104_857_600
 
 export type UploadValidation =
-  | { ok: true; value: { filename: string; contentType: AllowedMime; bytes: number } }
+  | { ok: true; value: { filename: string; contentType: AllowedMime; bytes: number; galleryId?: string } }
   | { ok: false; error: 'invalid-body' | 'unsupported-type' | 'too-large' | 'empty' }
 
 // Caracteres de control (NUL, saltos de línea, DEL…): Postgres rechaza NUL y rompen cabeceras.
@@ -22,18 +23,19 @@ const bodySchema = z.object({
   filename: z.string().min(1).max(255).refine((name) => !CONTROL_CHARS.test(name)),
   contentType: z.string(),
   bytes: z.number().int(),
+  galleryId: z.string().uuid().optional(),
 })
 
 export function validateUploadRequest(body: unknown): UploadValidation {
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return { ok: false, error: 'invalid-body' }
-  const { filename, contentType, bytes } = parsed.data
+  const { filename, contentType, bytes, galleryId } = parsed.data
   if (!(ALLOWED_MIME as readonly string[]).includes(contentType)) {
     return { ok: false, error: 'unsupported-type' }
   }
   if (bytes <= 0) return { ok: false, error: 'empty' }
   if (bytes > MAX_UPLOAD_BYTES) return { ok: false, error: 'too-large' }
-  return { ok: true, value: { filename, contentType: contentType as AllowedMime, bytes } }
+  return { ok: true, value: { filename, contentType: contentType as AllowedMime, bytes, galleryId } }
 }
 
 export type Presign = (key: string, contentType: string, bytes: number) => Promise<string>
@@ -44,7 +46,7 @@ export type Presign = (key: string, contentType: string, bytes: number) => Promi
  */
 export async function createUpload(
   db: SupabaseClient,
-  input: { filename: string; contentType: string; bytes: number },
+  input: { filename: string; contentType: string; bytes: number; kind?: 'portfolio' | 'gallery' },
   presign: Presign,
 ): Promise<{ photoId: string; uploadUrl: string; key: string }> {
   const photoId = crypto.randomUUID()
@@ -56,6 +58,7 @@ export async function createUpload(
     mime: input.contentType,
     bytes: input.bytes,
     status: 'pending',
+    ...(input.kind === 'gallery' ? { kind: 'gallery' } : {}),
   })
   if (error) throw new Error(`No se pudo registrar la foto: ${error.message}`)
   const uploadUrl = await presign(key, input.contentType, input.bytes)
@@ -64,22 +67,55 @@ export async function createUpload(
 
 export type RequestUploadResult =
   | { status: 200; body: { photoId: string; uploadUrl: string; key: string } }
+  | { status: 404; body: { error: 'not-found' } }
   | { status: 409; body: { error: 'storage-limit' | 'ops-limit'; usage: UsageSnapshot } }
+  | { status: 409; body: { error: 'gallery-limit'; limit: number } }
 
 /**
  * Comprueba el cupo de R2, crea la subida y cuenta la escritura (el PUT).
+ * Con `galleryId` la foto es de galería: se comprueba el tope de fotos (contando también las pendientes)
+ * y se enlaza al final de la galería al crear la fila.
  * Carrera aceptada: dos subidas simultáneas pueden pasar la comprobación a la vez;
  * el límite de 9 GB deja 1 GB de margen bajo los 10 GB gratuitos.
  */
 export async function requestUpload(
   db: SupabaseClient,
-  input: { filename: string; contentType: string; bytes: number },
+  input: { filename: string; contentType: string; bytes: number; galleryId?: string },
   presign: Presign,
 ): Promise<RequestUploadResult> {
   const usage = await getUsage(db)
   const allowed = checkUploadAllowed(usage, input.bytes)
   if (!allowed.ok) return { status: 409, body: { error: allowed.error, usage } }
-  const body = await createUpload(db, input, presign)
+
+  const { galleryId, ...fileInput } = input
+  if (!galleryId) {
+    const body = await createUpload(db, fileInput, presign)
+    await recordWriteOps(db, 1)
+    return { status: 200, body }
+  }
+
+  const gallery = await db.from('galleries').select('id').eq('id', galleryId).maybeSingle()
+  if (gallery.error) throw new Error(`No se pudo leer la galería: ${gallery.error.message}`)
+  if (!gallery.data) return { status: 404, body: { error: 'not-found' } }
+  const [settings, linked] = await Promise.all([
+    db.from('site_settings').select('gallery_photo_limit').eq('id', 1).single(),
+    db.from('gallery_photos').select('position').eq('gallery_id', galleryId),
+  ])
+  if (settings.error || !settings.data) throw new Error('No se pudo leer el tope de fotos por galería.')
+  if (linked.error) throw new Error(`No se pudieron contar las fotos de la galería: ${linked.error.message}`)
+  const limit = Number(settings.data.gallery_photo_limit)
+  const positions = ((linked.data ?? []) as { position: number }[]).map((r) => r.position)
+  if (positions.length >= limit) return { status: 409, body: { error: 'gallery-limit', limit } }
+
+  const body = await createUpload(db, { ...fileInput, kind: 'gallery' }, presign)
+  const link = await db
+    .from('gallery_photos')
+    .insert({ gallery_id: galleryId, photo_id: body.photoId, position: positions.length ? Math.max(...positions) + 1 : 0 })
+  if (link.error) {
+    // Sin enlace la foto quedaría huérfana: se retira la fila (el barrido limpia el original).
+    await db.from('photos').delete().eq('id', body.photoId)
+    throw new Error(`No se pudo enlazar la foto a la galería: ${link.error.message}`)
+  }
   await recordWriteOps(db, 1)
   return { status: 200, body }
 }
@@ -95,6 +131,21 @@ const uuid = z.string().uuid()
 
 /** Una fila en processing más vieja que esto se considera abandonada (timeout, OOM, redeploy). */
 export const STALE_PROCESSING_MS = 10 * 60_000
+
+/** Marca de agua de la galería a la que pertenece la foto. Sin enlace no se procesa (evita previsualizaciones sin marca). */
+async function loadGalleryWatermark(db: SupabaseClient, photoId: string): Promise<Watermark> {
+  const { data, error } = await db
+    .from('gallery_photos')
+    .select('galleries(watermark)')
+    .eq('photo_id', photoId)
+    .limit(1)
+    .maybeSingle()
+  if (error) throw new Error(`No se pudo leer la galería de la foto: ${error.message}`)
+  if (!data) throw new Error('La foto de galería no está enlazada a ninguna galería.')
+  const g = (data as unknown as { galleries: { watermark: unknown } | { watermark: unknown }[] | null }).galleries
+  const gal = Array.isArray(g) ? g[0] : g
+  return parseWatermark(gal?.watermark)
+}
 
 /**
  * Bloquea por estado (pending/error, o processing abandonado → processing), procesa y deja la fila
@@ -137,9 +188,12 @@ export async function processUpload(
   }
 
   try {
+    const gallery = row.kind === 'gallery'
+    const watermark = gallery ? await loadGalleryWatermark(db, photoId) : undefined
     const result = await processPhoto(
       { photoId, originalKey: row.original_key, mime: row.mime },
       storage,
+      gallery ? { target: 'gallery', watermark } : {},
     )
     const { data: photo, error } = await db
       .from('photos')

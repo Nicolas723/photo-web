@@ -3,8 +3,16 @@ import exifr from 'exifr'
 import sharp, { type OutputInfo } from 'sharp'
 import type { Exif } from '@/content/model'
 import { availableWidths } from '@/lib/photo-src'
-import { downloadKey, PUBLIC_CACHE_CONTROL, publicDerivativeKey } from './keys'
+import {
+  downloadKey,
+  GALLERY_PREVIEW_CACHE_CONTROL,
+  GALLERY_PREVIEW_WIDTHS,
+  galleryPreviewKey,
+  PUBLIC_CACHE_CONTROL,
+  publicDerivativeKey,
+} from './keys'
 import type { MediaStorage } from './storage'
+import { type Watermark, watermarkSvg } from './watermark'
 
 // Planes gratuitos: una foto por invocación, sin concurrencia ni caché de sharp.
 sharp.concurrency(1)
@@ -86,8 +94,15 @@ async function readExif(buf: Buffer): Promise<Exif | null> {
 export async function processPhoto(
   input: { photoId: string; originalKey: string; mime: string },
   storage: MediaStorage,
-  // Parámetro interno: permite probar el límite sin reservar 100 MP.
-  opts: { limitInputPixels?: number } = {},
+  opts: {
+    // Parámetro interno: permite probar el límite sin reservar 100 MP.
+    limitInputPixels?: number
+    /** `gallery`: solo previsualizaciones privadas g/ (con marca de agua) y descargas d/; nunca p/. */
+    target?: 'portfolio' | 'gallery'
+    watermark?: Watermark
+    /** Solo galería: regenera únicamente las g/ (p. ej. tras cambiar la marca de agua). */
+    previewsOnly?: boolean
+  } = {},
 ): Promise<ProcessResult> {
   const original = await storage.get('private', input.originalKey)
   if (!original) {
@@ -142,17 +157,41 @@ export async function processPhoto(
     return sharp(mid.data, { raw: mid.info })
   }
 
-  for (const w of availableWidths({ width })) {
-    const avifKey = publicDerivativeKey(input.photoId, w, 'avif')
-    const avif = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).avif({ quality: 55 }).toBuffer())
-    await storage.put('public', avifKey, avif, 'image/avif', PUBLIC_CACHE_CONTROL)
-    storedBytes += avif.length
-    publicKeys.push(avifKey)
-    const webpKey = publicDerivativeKey(input.photoId, w, 'webp')
-    const webp = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer())
-    await storage.put('public', webpKey, webp, 'image/webp', PUBLIC_CACHE_CONTROL)
-    storedBytes += webp.length
-    publicKeys.push(webpKey)
+  const gallery = opts.target === 'gallery'
+  if (gallery) {
+    const fit = GALLERY_PREVIEW_WIDTHS.filter((w) => w <= width)
+    for (const w of fit.length ? fit : [GALLERY_PREVIEW_WIDTHS[0]]) {
+      const key = galleryPreviewKey(input.photoId, w)
+      const preview = await encode(async () => {
+        const resized = await fromMid().resize({ width: w, withoutEnlargement: true }).raw().toBuffer({ resolveWithObject: true })
+        let img = sharp(resized.data, { raw: resized.info })
+        if (opts.watermark?.enabled) {
+          img = img.composite([{ input: watermarkSvg(resized.info.width, resized.info.height, opts.watermark) }])
+        }
+        return img.webp({ quality: 78 }).toBuffer()
+      })
+      await storage.put('private', key, preview, 'image/webp', GALLERY_PREVIEW_CACHE_CONTROL)
+      storedBytes += preview.length
+      privateKeys.push(key)
+    }
+  } else {
+    for (const w of availableWidths({ width })) {
+      const avifKey = publicDerivativeKey(input.photoId, w, 'avif')
+      const avif = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).avif({ quality: 55 }).toBuffer())
+      await storage.put('public', avifKey, avif, 'image/avif', PUBLIC_CACHE_CONTROL)
+      storedBytes += avif.length
+      publicKeys.push(avifKey)
+      const webpKey = publicDerivativeKey(input.photoId, w, 'webp')
+      const webp = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer())
+      await storage.put('public', webpKey, webp, 'image/webp', PUBLIC_CACHE_CONTROL)
+      storedBytes += webp.length
+      publicKeys.push(webpKey)
+    }
+  }
+
+  if (gallery && opts.previewsOnly) {
+    mid = null
+    return { width, height, blurDataURL: '', exif: null, hasFullJpg: false, publicKeys, privateKeys, storedBytes }
   }
 
   const blur = await encode(() => fromMid().resize({ width: 16 }).webp({ quality: 40 }).toBuffer())

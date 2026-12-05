@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DERIVATIVE_WIDTHS } from '@/lib/photo-src'
-import { downloadKey, publicDerivativeKey } from '@/server/media/keys'
+import { downloadKey, GALLERY_PREVIEW_WIDTHS, galleryPreviewKey, publicDerivativeKey } from '@/server/media/keys'
 import { deleteUnusedPhotos, photoReferencesFor } from '@/server/admin/photo-refs'
 import type { MediaStorage } from '@/server/media/storage'
 
@@ -137,7 +137,15 @@ export async function countMissingAlt(db: SupabaseClient, projectId: string): Pr
 }
 
 /** Todas las claves de R2 de una foto, por bucket: original + derivados públicos y descargas. */
-export function photoObjectKeys(photoId: string, originalKey: string): { public: string[]; private: string[] } {
+export function photoObjectKeys(photo: { id: string; original_key: string; kind?: 'portfolio' | 'gallery' }): { public: string[]; private: string[] } {
+  const photoId = photo.id
+  const originalKey = photo.original_key
+  if (photo.kind === 'gallery') {
+    return {
+      public: [],
+      private: [originalKey, ...GALLERY_PREVIEW_WIDTHS.map((w) => galleryPreviewKey(photoId, w)), downloadKey(photoId, 'full'), downloadKey(photoId, 'web')],
+    }
+  }
   const pub: string[] = []
   for (const w of DERIVATIVE_WIDTHS) for (const fmt of ['avif', 'webp'] as const) pub.push(publicDerivativeKey(photoId, w, fmt))
   return { public: pub, private: [originalKey, downloadKey(photoId, 'full'), downloadKey(photoId, 'web')] }

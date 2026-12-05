@@ -85,7 +85,7 @@ describe('requestUpload', () => {
     expect(r.status).toBe(409)
     if (r.status === 409) {
       expect(r.body.error).toBe('storage-limit')
-      expect(r.body.usage.limitBytes).toBe(9_663_676_416)
+      expect('usage' in r.body && r.body.usage.limitBytes).toBe(9_663_676_416)
     }
     expect(insert).not.toHaveBeenCalled()
     expect(presign).not.toHaveBeenCalled()

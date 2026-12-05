@@ -31,3 +31,13 @@ export function downloadKey(photoId: string, kind: 'full' | 'web'): string {
 
 /** Los derivados públicos nunca cambian para una misma clave (el photoId es nuevo en cada subida). */
 export const PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+
+/** Previsualizaciones de galería (con marca de agua opcional): privadas, solo se sirven firmadas. */
+export const GALLERY_PREVIEW_WIDTHS = [960, 1600, 2400] as const
+
+export function galleryPreviewKey(photoId: string, width: number): string {
+  return `g/${photoId}/${width}.webp`
+}
+
+/** Las previsualizaciones pueden regenerarse (cambio de marca de agua): caché corta y no compartida. */
+export const GALLERY_PREVIEW_CACHE_CONTROL = 'private, max-age=3600'

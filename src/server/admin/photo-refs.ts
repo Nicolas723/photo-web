@@ -62,9 +62,9 @@ export async function deleteUnusedPhotos(db: SupabaseClient, storage: MediaStora
   const refs = await photoReferencesFor(db, photoIds, opts)
   const unused = [...refs].filter(([, r]) => !r.used).map(([id]) => id)
   if (unused.length === 0) return []
-  const rows = await db.from('photos').select('id, original_key').in('id', unused)
+  const rows = await db.from('photos').select('id, original_key, kind').in('id', unused)
   if (rows.error) throw new Error('No se pudieron leer las fotos a borrar')
-  const keyOf = new Map((rows.data as { id: string; original_key: string }[]).map((r) => [r.id, r.original_key]))
+  const keyOf = new Map((rows.data as { id: string; original_key: string; kind?: 'portfolio' | 'gallery' }[]).map((r) => [r.id, r]))
   const deleted: string[] = []
   const bulk = await db.from('photos').delete().in('id', [...keyOf.keys()])
   if (!bulk.error) deleted.push(...keyOf.keys())
@@ -76,7 +76,7 @@ export async function deleteUnusedPhotos(db: SupabaseClient, storage: MediaStora
   }
   const keys: { public: string[]; private: string[] } = { public: [], private: [] }
   for (const id of deleted) {
-    const k = photoObjectKeys(id, keyOf.get(id)!)
+    const k = photoObjectKeys(keyOf.get(id)!)
     keys.public.push(...k.public)
     keys.private.push(...k.private)
   }
