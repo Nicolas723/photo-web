@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { routeRequest } from '@/i18n/routing'
-import { ENABLED_LOCALES } from '@/content/seed'
 import { hasBackend } from '@/server/env'
 import { updateAdminSession } from '@/server/session'
 
@@ -8,7 +7,7 @@ import { updateAdminSession } from '@/server/session'
 const DRAFT_COOKIE = '__prerender_bypass'
 
 export async function proxy(request: NextRequest) {
-  const decision = routeRequest(request.nextUrl.pathname, ENABLED_LOCALES)
+  const decision = routeRequest(request.nextUrl.pathname)
   if (decision.kind === 'admin') {
     // Sin backend no hay sesión que refrescar: la página de login avisa y /admin redirige.
     return hasBackend() ? updateAdminSession(request) : NextResponse.next()

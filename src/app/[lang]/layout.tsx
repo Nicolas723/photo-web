@@ -9,13 +9,15 @@ import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { ViewCursor } from '@/components/motion/ViewCursor'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
 import { DraftThemeBridge } from '@/components/motion/DraftThemeBridge'
-import { getContentSource, isDraftPreview } from '@/content/source'
-import { LOCALES, isLocale } from '@/i18n/config'
+import { getContentSource, getPublishedSource, isDraftPreview } from '@/content/source'
+import { LOCALES, isLocale, isLocaleEnabled } from '@/i18n/config'
 import { t } from '@/i18n/localize'
 import { fontVariableClasses } from '@/theme/fonts'
 
-export function generateStaticParams() {
-  return LOCALES.map((lang) => ({ lang }))
+export async function generateStaticParams() {
+  // Corre en el build, sin petición: siempre lo publicado (draftMode() no está disponible aquí).
+  const { enabledLocales } = await getPublishedSource().getSettings()
+  return LOCALES.filter((l) => isLocaleEnabled(l, enabledLocales)).map((lang) => ({ lang }))
 }
 
 export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Promise<Metadata> {
@@ -30,6 +32,8 @@ export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Prom
 export default async function LangLayout({ children, params }: LayoutProps<'/[lang]'>) {
   const { lang } = await params
   if (!isLocale(lang)) notFound()
+  // Única fuente de verdad de los idiomas activos: los ajustes PUBLICADOS (también en la vista previa).
+  if (!isLocaleEnabled(lang, (await getPublishedSource().getSettings()).enabledLocales)) notFound()
   const source = await getContentSource()
   const preview = await isDraftPreview()
   const [theme, settings] = await Promise.all([source.getTheme(), source.getSettings()])

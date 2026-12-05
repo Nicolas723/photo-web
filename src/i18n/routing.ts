@@ -10,12 +10,13 @@ function splitLocale(pathname: string): { locale: Locale | null; rest: string } 
   return { locale: null, rest: pathname }
 }
 
-export function routeLocale(pathname: string, enabledLocales: Locale[]): RouteDecision {
+/** El proxy siempre enruta es y en; que `en` esté activo lo decide `[lang]/layout` con los ajustes publicados. */
+export function routeLocale(pathname: string): RouteDecision {
   const { locale, rest } = splitLocale(pathname)
   if (locale === null) {
     return { kind: 'rewrite', to: rest === '/' ? `/${DEFAULT_LOCALE}` : `/${DEFAULT_LOCALE}${rest}` }
   }
-  if (locale === DEFAULT_LOCALE || !enabledLocales.includes(locale)) {
+  if (locale === DEFAULT_LOCALE) {
     return { kind: 'redirect', to: rest }
   }
   return { kind: 'next' }
@@ -30,7 +31,7 @@ export function matchesProxy(pathname: string): boolean {
 }
 
 /** Decisión del proxy: /admin queda fuera del enrutamiento de idiomas. */
-export function routeRequest(pathname: string, enabledLocales: Locale[]): { kind: 'admin' } | RouteDecision {
+export function routeRequest(pathname: string): { kind: 'admin' } | RouteDecision {
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return { kind: 'admin' }
-  return routeLocale(pathname, enabledLocales)
+  return routeLocale(pathname)
 }

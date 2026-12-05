@@ -1,28 +1,24 @@
 import { expect, it } from 'vitest'
+import { isLocaleEnabled } from '@/i18n/config'
 import { matchesProxy, routeLocale, routeRequest } from '@/i18n/routing'
 
 it('reescribe español sin prefijo', () => {
-  expect(routeLocale('/', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es' })
-  expect(routeLocale('/trabajo', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es/trabajo' })
+  expect(routeLocale('/')).toEqual({ kind: 'rewrite', to: '/es' })
+  expect(routeLocale('/trabajo')).toEqual({ kind: 'rewrite', to: '/es/trabajo' })
 })
 
-it('inglés habilitado pasa directo', () => {
-  expect(routeLocale('/en/trabajo', ['es', 'en'])).toEqual({ kind: 'next' })
-  expect(routeLocale('/en', ['es', 'en'])).toEqual({ kind: 'next' })
-})
-
-it('inglés deshabilitado redirige al equivalente en español', () => {
-  expect(routeLocale('/en/trabajo', ['es'])).toEqual({ kind: 'redirect', to: '/trabajo' })
-  expect(routeLocale('/en', ['es'])).toEqual({ kind: 'redirect', to: '/' })
+it('el proxy siempre enruta /en (la decisión de idiomas activos es del layout)', () => {
+  expect(routeLocale('/en/trabajo')).toEqual({ kind: 'next' })
+  expect(routeLocale('/en')).toEqual({ kind: 'next' })
 })
 
 it('prefijo /es explícito redirige a la url canónica', () => {
-  expect(routeLocale('/es/trabajo', ['es', 'en'])).toEqual({ kind: 'redirect', to: '/trabajo' })
-  expect(routeLocale('/es', ['es', 'en'])).toEqual({ kind: 'redirect', to: '/' })
+  expect(routeLocale('/es/trabajo')).toEqual({ kind: 'redirect', to: '/trabajo' })
+  expect(routeLocale('/es')).toEqual({ kind: 'redirect', to: '/' })
 })
 
 it('no confunde rutas que empiezan por "en"', () => {
-  expect(routeLocale('/encuentro', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es/encuentro' })
+  expect(routeLocale('/encuentro')).toEqual({ kind: 'rewrite', to: '/es/encuentro' })
 })
 
 it('matcher: excluye internos, no rutas parecidas', () => {
@@ -35,8 +31,15 @@ it('matcher: excluye internos, no rutas parecidas', () => {
 })
 
 it('admin no pasa por el enrutamiento de idiomas', () => {
-  expect(routeRequest('/admin', ['es', 'en'])).toEqual({ kind: 'admin' })
-  expect(routeRequest('/admin/login', ['es', 'en'])).toEqual({ kind: 'admin' })
-  expect(routeRequest('/administracion', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es/administracion' })
-  expect(routeRequest('/en/trabajo', ['es', 'en'])).toEqual({ kind: 'next' })
+  expect(routeRequest('/admin')).toEqual({ kind: 'admin' })
+  expect(routeRequest('/admin/login')).toEqual({ kind: 'admin' })
+  expect(routeRequest('/administracion')).toEqual({ kind: 'rewrite', to: '/es/administracion' })
+  expect(routeRequest('/en/trabajo')).toEqual({ kind: 'next' })
+})
+
+it('isLocaleEnabled: /en con ["es"] → 404; con ["es","en"] → 200', () => {
+  expect(isLocaleEnabled('en', ['es'])).toBe(false)
+  expect(isLocaleEnabled('en', ['es', 'en'])).toBe(true)
+  expect(isLocaleEnabled('es', ['en'])).toBe(true) // es siempre activo
+  expect(isLocaleEnabled('fr', ['es', 'en'])).toBe(false)
 })

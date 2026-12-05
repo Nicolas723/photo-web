@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Todas comparten la fila única de site_settings: en serie para no pisarse.
+    fileParallelism: false,
     include: ['tests/integration/**/*.test.ts'],
     testTimeout: 30000,
     hookTimeout: 30000,
