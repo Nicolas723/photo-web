@@ -27,3 +27,10 @@ describe('justifyRows', () => {
     expect(justifyRows([{ width: 1, height: 1 }], 0, 240, 8)).toEqual([])
   })
 })
+
+it('una panorámica a mitad de fila no aplasta la fila anterior', () => {
+  const rows = justifyRows([{ width: 1500, height: 1000 }, { width: 1500, height: 1000 }, { width: 9000, height: 1000 }], 1000, 240, 8)
+  expect(rows[0].items.map((i) => i.index)).toEqual([0, 1])
+  expect(rows[0].height).toBeGreaterThanOrEqual(240)
+  expect(rows[0].height).toBeLessThanOrEqual(360)
+})

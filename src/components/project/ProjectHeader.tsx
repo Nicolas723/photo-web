@@ -1,7 +1,6 @@
 import { CATEGORY_CODE, type Project } from '@/content/model'
 import type { Locale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
-import { Reveal } from '@/components/motion/Reveal'
 import { Picture } from '@/components/photo/Picture'
 
 export function ProjectHeader({ project, locale }: { project: Project; locale: Locale }) {
@@ -16,16 +15,8 @@ export function ProjectHeader({ project, locale }: { project: Project; locale: L
           {t(project.title, locale)}
         </h1>
       </div>
-      <Reveal kind="wipe">
-        <Picture
-          photo={project.cover}
-          locale={locale}
-          priority
-          keepRatio={false}
-          className="aspect-[4/5] w-full md:aspect-[21/9]"
-          sizes="100vw"
-        />
-      </Reveal>
+      {/* Portada sin animación de entrada: es el LCP de la página y no debe esperar a JS. */}
+      <Picture photo={project.cover} locale={locale} priority keepRatio={false} className="aspect-[4/5] w-full md:aspect-[21/9]" sizes="100vw" />
     </header>
   )
 }

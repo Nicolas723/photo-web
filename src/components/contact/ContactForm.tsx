@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useEffect, useRef } from 'react'
 import type { Locale } from '@/i18n/config'
 import { t, type LocalizedText } from '@/i18n/localize'
 import type { ContactError, ContactField } from '@/lib/contact/validate'
@@ -53,9 +53,19 @@ const field =
 /** Formulario presentacional (testeable); `ContactForm` lo conecta con la Server Action. */
 export function ContactFormView({ projectTypes, locale, state, pending, action }: ViewProps) {
   const c = COPY[locale]
+  const form = useRef<HTMLFormElement>(null)
+  const thanks = useRef<HTMLParagraphElement>(null)
+
+  // Tras cada respuesta: foco al primer campo con error, o al mensaje de agradecimiento.
+  useEffect(() => {
+    if (!state) return
+    if (state.ok) thanks.current?.focus()
+    else form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [state])
+
   if (state?.ok) {
     return (
-      <p role="status" className="text-[clamp(1.5rem,3vw,2.5rem)] font-semibold tracking-tight">
+      <p ref={thanks} role="status" tabIndex={-1} className="text-[clamp(1.5rem,3vw,2.5rem)] font-semibold tracking-tight outline-none">
         {c.thanks}
       </p>
     )
@@ -69,7 +79,7 @@ export function ContactFormView({ projectTypes, locale, state, pending, action }
   const describe = (f: ContactField) => (errors[f] ? `contact-${f}-error` : undefined)
 
   return (
-    <form action={action} noValidate className="grid gap-8">
+    <form ref={form} action={action} noValidate className="grid gap-8">
       {state && !state.ok && state.rateLimited && (
         <p role="alert" className="font-mono text-sm text-accent">
           {c.limited}
@@ -104,7 +114,14 @@ export function ContactFormView({ projectTypes, locale, state, pending, action }
         <label htmlFor="contact-type" className="font-mono text-[0.6875rem] uppercase tracking-widest text-muted">
           {c.type}
         </label>
-        <select id="contact-type" name="projectType" defaultValue={values?.projectType} className={`${field} cursor-pointer`}>
+        {/* `key`: React no actualiza el defaultValue de un <select> ya montado; al cambiar se remonta. */}
+        <select
+          key={values?.projectType ?? ''}
+          id="contact-type"
+          name="projectType"
+          defaultValue={values?.projectType}
+          className={`${field} cursor-pointer`}
+        >
           {projectTypes.map((pt) => (
             <option key={pt.es} value={t(pt, locale)} className="bg-bg text-text">
               {t(pt, locale)}

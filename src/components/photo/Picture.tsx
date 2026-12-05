@@ -22,14 +22,18 @@ type Props = {
 
 /** Imagen responsiva AVIF/WebP con espacio reservado y blur → nítida. */
 export function Picture({ photo, locale, sizes, priority, fit = 'cover', className = '', imgClassName = '', style, keepRatio = true }: Props) {
-  const [loaded, setLoaded] = useState(false)
+  const [state, setState] = useState<'ssr' | 'pending' | 'loaded'>('ssr')
   const img = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
-    // Imagen ya en caché: el evento load pudo dispararse antes de hidratar.
-    if (img.current?.complete && img.current.naturalWidth > 0) setLoaded(true)
+    // Antes de hidratar ('ssr') la imagen es visible (no retrasa el LCP ni depende de JS).
+    // Al montar: si ya cargó (caché o carga previa a la hidratación) queda visible; si no, se oculta
+    // tras el blur y aparece con un fundido al cargar.
+    const el = img.current
+    setState(el?.complete && el.naturalWidth > 0 ? 'loaded' : 'pending')
   }, [])
 
+  const loaded = state === 'loaded'
   return (
     <span
       data-loaded={loaded ? 'true' : 'false'}
@@ -55,8 +59,8 @@ export function Picture({ photo, locale, sizes, priority, fit = 'cover', classNa
           fetchPriority={priority ? 'high' : undefined}
           decoding="async"
           draggable={false}
-          onLoad={() => setLoaded(true)}
-          className={`h-full w-full transition-opacity duration-700 ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${loaded ? 'opacity-100' : 'opacity-0'} ${imgClassName}`}
+          onLoad={() => setState('loaded')}
+          className={`h-full w-full transition-opacity duration-700 ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${state === 'pending' ? 'opacity-0' : 'opacity-100'} ${imgClassName}`}
         />
       </picture>
     </span>

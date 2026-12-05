@@ -28,8 +28,17 @@ export function justifyRows(boxes: Box[], containerWidth: number, targetHeight: 
   }
 
   boxes.forEach((box, index) => {
+    const aspect = box.width / box.height
+    const fillWith = (containerWidth - gap * current.length) / (aspectSum + aspect)
+    if (fillWith <= targetHeight && current.length > 0) {
+      // ¿Queda mejor cerrar la fila sin esta foto? (evita filas aplastadas por una panorámica)
+      const fillWithout = (containerWidth - gap * (current.length - 1)) / aspectSum
+      if (fillWithout <= maxHeight && Math.abs(fillWithout - targetHeight) < Math.abs(fillWith - targetHeight)) {
+        close(fillWithout, true)
+      }
+    }
     current.push(index)
-    aspectSum += box.width / box.height
+    aspectSum += aspect
     const fillHeight = (containerWidth - gap * (current.length - 1)) / aspectSum
     if (fillHeight <= targetHeight) close(fillHeight, true)
   })
