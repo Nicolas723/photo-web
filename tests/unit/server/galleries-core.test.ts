@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fullEnv, stubEnv } from './helpers'
+
+const cookieStore = { value: undefined as string | undefined }
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (n: string) => (cookieStore.value && n.startsWith('g_') ? { name: n, value: cookieStore.value } : undefined),
+  }),
+}))
+
+type Row = Record<string, unknown>
+const state: { galleries: Row[]; attempts: Row[] } = { galleries: [], attempts: [] }
+
+function fakeDb() {
+  return {
+    from(table: string) {
+      if (table === 'galleries') {
+        return {
+          select: () => ({
+            eq: (_c: string, token: string) => ({
+              maybeSingle: async () => ({
+                data: state.galleries.find((g) => g.token === token) ?? null,
+                error: null,
+              }),
+            }),
+          }),
+        }
+      }
+      return {
+        select: () => {
+          const f: Record<string, unknown> = {}
+          const chain = {
+            eq: (c: string, v: unknown) => ((f[c] = v), chain),
+            gt: (c: string, v: string) => ((f[`>${c}`] = v), chain),
+            then: (res: (v: unknown) => void) =>
+              res({
+                count: state.attempts.filter(
+                  (a) =>
+                    a.gallery_id === f.gallery_id &&
+                    a.ip_hash === f.ip_hash &&
+                    new Date(a.at as string) > new Date(f['>at'] as string),
+                ).length,
+                error: null,
+              }),
+          }
+          return chain
+        },
+        insert: async (row: Row) => (state.attempts.push(row), { error: null }),
+      }
+    },
+  }
+}
+const db = fakeDb() as never
+vi.mock('@/server/supabase', () => ({ createSupabaseAdminClient: () => db }))
+
+import { hashPassword, verifyPassword, generateAccessCode } from '@/server/galleries/password'
+import { generateToken } from '@/server/galleries/token'
+import { signAccess, verifyAccess, cookieName, cookieOptions } from '@/server/galleries/cookie'
+import { attemptLogin, galleryState, requireGalleryAccess, RATE_LIMIT } from '@/server/galleries/access'
+import { ipHash } from '@/server/galleries/ip'
+
+const now = new Date('2026-12-05T12:00:00Z')
+const TOKEN = 'A'.repeat(22)
+
+beforeEach(() => {
+  stubEnv(fullEnv())
+  state.galleries = []
+  state.attempts = []
+  cookieStore.value = undefined
+})
+
+describe('password', () => {
+  it('hash scrypt$ y verificación', async () => {
+    const h = await hashPassword('secreto')
+    expect(h).toMatch(/^scrypt\$32768\$8\$1\$[\w-]+\$[\w-]+$/)
+    expect(await verifyPassword('secreto', h)).toBe(true)
+    expect(await verifyPassword('otro', h)).toBe(false)
+    expect(await verifyPassword('x', 'basura')).toBe(false)
+  })
+  it('código de acceso sin ambiguos', () => {
+    for (let i = 0; i < 50; i++) expect(generateAccessCode()).toMatch(/^[2-9A-HJKMNP-Za-km-z]{5}-[2-9A-HJKMNP-Za-km-z]{5}$/)
+  })
+})
+
+describe('token', () => {
+  it('22 caracteres URL-safe', () => {
+    expect(generateToken()).toMatch(/^[A-Za-z0-9_-]{22}$/)
+  })
+})
+
+describe('cookie', () => {
+  const exp = now.getTime() + 1000
+  it('válida', () => expect(verifyAccess(signAccess('g1', exp), 'g1', now)).toBe(true))
+  it('manipulada', () => {
+    const v = signAccess('g1', exp)
+    expect(verifyAccess(v.replace(`.${exp}.`, `.${exp + 999999}.`), 'g1', now)).toBe(false)
+    expect(verifyAccess(v.slice(0, -2) + 'xx', 'g1', now)).toBe(false)
+  })
+  it('de otra galería', () => expect(verifyAccess(signAccess('g1', exp), 'g2', now)).toBe(false))
+  it('caducada y formato roto', () => {
+    expect(verifyAccess(signAccess('g1', now.getTime() - 1), 'g1', now)).toBe(false)
+    expect(verifyAccess('a.b', 'g1', now)).toBe(false)
+    expect(verifyAccess(undefined, 'g1', now)).toBe(false)
+  })
+  it('nombre y opciones', () => {
+    expect(cookieName(TOKEN)).toBe(`g_${TOKEN}`)
+    const o = cookieOptions(TOKEN, exp)
+    expect(o).toMatchObject({ httpOnly: true, sameSite: 'lax', path: `/g/${TOKEN}` })
+  })
+})
+
+describe('ipHash', () => {
+  it('usa el primer x-forwarded-for, luego x-real-ip, luego unknown', () => {
+    const a = ipHash(new Headers({ 'x-forwarded-for': '1.1.1.1, 2.2.2.2' }))
+    expect(a).toMatch(/^[0-9a-f]{64}$/)
+    expect(ipHash(new Headers({ 'x-forwarded-for': '1.1.1.1' }))).toBe(a)
+    expect(ipHash(new Headers({ 'x-real-ip': '1.1.1.1' }))).toBe(a)
+    expect(ipHash(new Request('http://x', { headers: { 'x-real-ip': '1.1.1.1' } }))).toBe(a)
+    expect(ipHash(new Headers())).not.toBe(a)
+  })
+})
+
+async function gallery(over: Row = {}) {
+  const g = {
+    id: 'g1',
+    token: TOKEN,
+    client_name: 'Ana',
+    password_hash: await hashPassword('correcta'),
+    expires_at: null,
+    published: true,
+    ...over,
+  }
+  state.galleries = [g]
+  return g
+}
+
+describe('galleryState', () => {
+  it('estados', () => {
+    expect(galleryState({ published: true, expires_at: null }, now)).toBe('ok')
+    expect(galleryState({ published: true, expires_at: '2026-12-01T00:00:00Z' }, now)).toBe('expired')
+    expect(galleryState({ published: false, expires_at: null }, now)).toBe('unpublished')
+  })
+})
+
+describe('attemptLogin', () => {
+  it('correcto: exp = min(ttl, expires_at)', async () => {
+    await gallery()
+    const r = await attemptLogin(db, TOKEN, 'correcta', 'ip', now)
+    expect(r).toEqual({ ok: true, galleryId: 'g1', exp: now.getTime() + 7 * 24 * 3600_000 })
+    const soon = new Date(now.getTime() + 3600_000).toISOString()
+    await gallery({ expires_at: soon })
+    const r2 = await attemptLogin(db, TOKEN, 'correcta', 'ip', now)
+    expect(r2).toMatchObject({ ok: true, exp: new Date(soon).getTime() })
+  })
+  it('contraseña errónea registra intento', async () => {
+    await gallery()
+    expect(await attemptLogin(db, TOKEN, 'mala', 'ip', now)).toEqual({ ok: false, error: 'invalid' })
+    expect(state.attempts).toHaveLength(1)
+  })
+  it('6.º intento -> rate, aunque la contraseña sea correcta', async () => {
+    await gallery()
+    for (let i = 0; i < RATE_LIMIT.max; i++) {
+      expect(await attemptLogin(db, TOKEN, 'mala', 'ip', now)).toEqual({ ok: false, error: 'invalid' })
+    }
+    expect(await attemptLogin(db, TOKEN, 'correcta', 'ip', now)).toEqual({ ok: false, error: 'rate' })
+    // otra IP no se ve afectada; pasada la ventana tampoco
+    expect(await attemptLogin(db, TOKEN, 'correcta', 'otra', now)).toMatchObject({ ok: true })
+    const later = new Date(now.getTime() + RATE_LIMIT.windowMs + 1000)
+    expect(await attemptLogin(db, TOKEN, 'correcta', 'ip', later)).toMatchObject({ ok: true })
+  })
+  it('login correcto no borra intentos', async () => {
+    await gallery()
+    await attemptLogin(db, TOKEN, 'mala', 'ip', now)
+    await attemptLogin(db, TOKEN, 'correcta', 'ip', now)
+    expect(state.attempts).toHaveLength(1)
+  })
+  it('inexistente o no publicada -> not-found', async () => {
+    expect(await attemptLogin(db, TOKEN, 'x', 'ip', now)).toEqual({ ok: false, error: 'not-found' })
+    await gallery({ published: false })
+    expect(await attemptLogin(db, TOKEN, 'correcta', 'ip', now)).toEqual({ ok: false, error: 'not-found' })
+  })
+  it('expirada: expired solo con contraseña correcta; errónea -> invalid', async () => {
+    await gallery({ expires_at: '2026-12-01T00:00:00Z' })
+    expect(await attemptLogin(db, TOKEN, 'mala', 'ip', now)).toEqual({ ok: false, error: 'invalid' })
+    expect(await attemptLogin(db, TOKEN, 'correcta', 'ip', now)).toEqual({ ok: false, error: 'expired' })
+  })
+})
+
+describe('requireGalleryAccess', () => {
+  const good = () => signAccess('g1', Date.now() + 100000)
+  it('devuelve la galería sin password_hash', async () => {
+    await gallery()
+    cookieStore.value = good()
+    const r = await requireGalleryAccess(TOKEN)
+    expect(r?.gallery.id).toBe('g1')
+    expect(r?.gallery).not.toHaveProperty('password_hash')
+  })
+  it('sin cookie, de otra galería o manipulada -> null', async () => {
+    await gallery()
+    expect(await requireGalleryAccess(TOKEN)).toBeNull()
+    cookieStore.value = signAccess('g2', Date.now() + 100000)
+    expect(await requireGalleryAccess(TOKEN)).toBeNull()
+    cookieStore.value = good().slice(0, -2) + 'xx'
+    expect(await requireGalleryAccess(TOKEN)).toBeNull()
+  })
+  it('no publicada o expirada con cookie válida -> null', async () => {
+    await gallery({ published: false })
+    cookieStore.value = good()
+    expect(await requireGalleryAccess(TOKEN)).toBeNull()
+    await gallery({ expires_at: '2026-12-01T00:00:00Z' })
+    expect(await requireGalleryAccess(TOKEN)).toBeNull()
+  })
+})
