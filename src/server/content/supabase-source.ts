@@ -56,7 +56,7 @@ export const supabaseSource: SiteContentSource = {
     'use cache'
     cacheTag('content')
     cacheLife('hours')
-    return fetchAbout(createSupabasePublicClient())
+    return fetchAbout(createSupabasePublicClient(), mediaBaseUrl())
   },
   async getContactPage() {
     'use cache'

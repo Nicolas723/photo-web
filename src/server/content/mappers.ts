@@ -60,14 +60,14 @@ const locales = z.array(z.enum(LOCALES)).min(1)
 const nav = z.object({ work: lt, about: lt, contact: lt, cta: lt })
 const footer = z.object({ tagline: lt, email: z.string(), phone: z.string().nullable(), location: lt })
 const social = z.array(z.object({ label: z.string(), url: z.string() }))
-const photoShape = z.object({
-  id: z.string(),
-  alt: lt,
-  width: z.number().positive(),
-  height: z.number().positive(),
-  blurDataURL: z.string(),
-  base: z.string(),
-})
+/**
+ * Foto referenciada en el JSON guardado (home y about): solo el id y el texto alternativo.
+ * La URL base se arma al leer (`toPhoto`), nunca se guarda.
+ * Formas guardadas: hero `photos: PhotoRef[]`, textImage `photo: PhotoRef`,
+ * hero `video: { src, poster: PhotoRef }`, about `portrait: PhotoRef`.
+ */
+export const photoRefSchema = z.object({ photoId: z.string().min(1), alt: lt })
+export type PhotoRef = z.infer<typeof photoRefSchema>
 
 /**
  * Cada campo de `raw` se valida con su esquema; si falta o es inválido se usa el valor de la semilla
@@ -98,13 +98,20 @@ export function toSettings(row: PublicSettingsRow): SiteSettings {
   )
 }
 
-export function toAbout(raw: unknown): AboutPage {
-  return withDefaults<AboutPage>(
+export function toAbout(raw: unknown, photos: Map<string, PhotoRow> = new Map(), mediaBaseUrl = ''): AboutPage {
+  const about = withDefaults<Omit<AboutPage, 'portrait'>>(
     'about',
     raw,
-    { scene, title: lt, intro: lt, body: z.array(lt), portrait: photoShape, facts: z.array(z.object({ label: lt, value: lt })) } as never,
+    { scene, title: lt, intro: lt, body: z.array(lt), facts: z.array(z.object({ label: lt, value: lt })) } as never,
     seedAboutPage,
   )
+  const ref = photoRefSchema.safeParse(isRaw(raw) ? raw.portrait : undefined)
+  const row = ref.success ? photos.get(ref.data.photoId) : undefined
+  if (ref.success && row && ref.data.alt.es.trim()) {
+    return { ...about, portrait: toPhoto(row, ref.data.alt, mediaBaseUrl) }
+  }
+  console.warn('[contenido] about.portrait ausente o inválido en la base: se usa el valor de la semilla')
+  return { ...about, portrait: seedAboutPage.portrait }
 }
 
 export function toContact(raw: unknown): ContactPage {
@@ -116,45 +123,52 @@ export function toContact(raw: unknown): ContactPage {
   )
 }
 
-// ---- Inicio: ids de foto → Photo -------------------------------------------
+// ---- Inicio y about: referencias de foto → Photo ---------------------------
 
 type Raw = Record<string, unknown>
 const isRaw = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v)
 
-/** Ids de foto referenciados por las secciones guardadas (`photoIds`, `photoId`, `video.posterId`). */
-export function homePhotoIds(home: unknown): string[] {
-  if (!Array.isArray(home)) return []
+function refsIn(value: unknown): PhotoRef[] {
+  const list = Array.isArray(value) ? value : [value]
+  return list.flatMap((v) => {
+    const r = photoRefSchema.safeParse(v)
+    return r.success ? [r.data] : []
+  })
+}
+
+/** Ids de foto referenciados por las secciones (`photos`, `photo`, `video.poster`) y por `about.portrait`. */
+export function storedPhotoIds(home: unknown, about?: unknown): string[] {
   const ids = new Set<string>()
-  for (const s of home) {
-    if (!isRaw(s)) continue
-    if (Array.isArray(s.photoIds)) for (const id of s.photoIds) if (typeof id === 'string') ids.add(id)
-    if (typeof s.photoId === 'string') ids.add(s.photoId)
-    if (isRaw(s.video) && typeof s.video.posterId === 'string') ids.add(s.video.posterId)
+  if (Array.isArray(home)) {
+    for (const s of home) {
+      if (!isRaw(s)) continue
+      for (const r of [...refsIn(s.photos ?? []), ...refsIn(s.photo), ...refsIn(isRaw(s.video) ? s.video.poster : undefined)]) ids.add(r.photoId)
+    }
   }
+  if (isRaw(about)) for (const r of refsIn(about.portrait)) ids.add(r.photoId)
   return [...ids]
 }
 
 /**
- * Sustituye los ids por fotos listas y valida las secciones. Los ids inexistentes se omiten;
- * si una sección obligatoria se queda sin su foto, la valida `parseHomeSections` y se descarta.
+ * Sustituye cada referencia por su foto lista y valida las secciones. Se omiten las referencias con
+ * id desconocido o sin alt en español; si una sección se queda sin su foto obligatoria, `parseHomeSections` la descarta.
  */
 export function resolveHomePhotos(home: unknown, photos: Map<string, PhotoRow>, mediaBaseUrl: string): HomeSection[] {
   if (!Array.isArray(home)) return []
-  const one = (id: unknown): Photo | undefined => {
-    const row = typeof id === 'string' ? photos.get(id) : undefined
-    return row ? toPhoto(row, { es: '' }, mediaBaseUrl) : undefined
+  const one = (value: unknown): Photo | undefined => {
+    const r = photoRefSchema.safeParse(value)
+    if (!r.success || !r.data.alt.es.trim()) return undefined
+    const row = photos.get(r.data.photoId)
+    return row ? toPhoto(row, r.data.alt, mediaBaseUrl) : undefined
   }
   const resolved = home.map((s) => {
     if (!isRaw(s)) return s
-    const { photoIds, photoId, video, ...rest } = s
+    const { photos: refs, photo, video, ...rest } = s
     const out: Raw = { ...rest }
-    if (Array.isArray(photoIds)) out.photos = photoIds.map(one).filter((p): p is Photo => !!p)
+    if (Array.isArray(refs)) out.photos = refs.map(one).filter((p): p is Photo => !!p)
     else if (rest.type === 'hero') out.photos = []
-    if (photoId !== undefined) out.photo = one(photoId)
-    if (isRaw(video)) {
-      const { posterId, ...v } = video
-      out.video = { ...v, poster: one(posterId) }
-    }
+    if (photo !== undefined) out.photo = one(photo)
+    if (isRaw(video)) out.video = { ...video, poster: one(video.poster) }
     return out
   })
   return parseHomeSections(resolved)

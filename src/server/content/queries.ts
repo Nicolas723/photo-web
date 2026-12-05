@@ -4,7 +4,7 @@ import type { SiteSettings } from '@/content/types'
 import type { ThemeTokens } from '@/theme/types'
 import { resolveTheme } from '@/theme/resolve'
 import type { PhotoRow, ProjectPhotoRow, ProjectRow, PublicSettingsRow } from '@/server/db/types'
-import { homePhotoIds, resolveHomePhotos, toAbout, toContact, toProject, toSettings, type ProjectPhotoInput } from './mappers'
+import { resolveHomePhotos, storedPhotoIds, toAbout, toContact, toProject, toSettings, type ProjectPhotoInput } from './mappers'
 
 // Lecturas sin caché: reciben el cliente y la base de medios. Las envuelve supabase-source.ts con 'use cache'.
 
@@ -26,8 +26,19 @@ export async function fetchSettings(db: SupabaseClient): Promise<SiteSettings> {
   return toSettings(await readSettings(db))
 }
 
-export async function fetchAbout(db: SupabaseClient): Promise<AboutPage> {
-  return toAbout((await readSettings(db)).about)
+/** Una sola consulta `photos in (...)` con fotos listas. */
+async function readReadyPhotos(db: SupabaseClient, ids: string[]): Promise<Map<string, PhotoRow>> {
+  const photos = new Map<string, PhotoRow>()
+  if (ids.length === 0) return photos
+  const { data, error } = await db.from('photos').select('*').in('id', ids).eq('status', 'ready')
+  if (error) throw new Error(`No se pudieron leer las fotos: ${error.message}`)
+  for (const row of (data ?? []) as PhotoRow[]) photos.set(row.id, row)
+  return photos
+}
+
+export async function fetchAbout(db: SupabaseClient, mediaBaseUrl: string): Promise<AboutPage> {
+  const { about } = await readSettings(db)
+  return toAbout(about, await readReadyPhotos(db, storedPhotoIds([], about)), mediaBaseUrl)
 }
 
 export async function fetchContact(db: SupabaseClient): Promise<ContactPage> {
@@ -36,13 +47,7 @@ export async function fetchContact(db: SupabaseClient): Promise<ContactPage> {
 
 export async function fetchHomeSections(db: SupabaseClient, mediaBaseUrl: string): Promise<HomeSection[]> {
   const { home } = await readSettings(db)
-  const ids = homePhotoIds(home)
-  const photos = new Map<string, PhotoRow>()
-  if (ids.length > 0) {
-    const { data, error } = await db.from('photos').select('*').in('id', ids).eq('status', 'ready')
-    if (error) throw new Error(`No se pudieron leer las fotos del inicio: ${error.message}`)
-    for (const row of (data ?? []) as PhotoRow[]) photos.set(row.id, row)
-  }
+  const photos = await readReadyPhotos(db, storedPhotoIds(home))
   return resolveHomePhotos(home, photos, mediaBaseUrl)
 }
 

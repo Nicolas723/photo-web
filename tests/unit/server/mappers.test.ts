@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedAboutPage, seedContactPage } from '@/content/seed-pages'
 import { seedSettings } from '@/content/seed'
-import { resolveHomePhotos, toAbout, toContact, toPhoto, toProject, toSettings } from '@/server/content/mappers'
+import { resolveHomePhotos, storedPhotoIds, toAbout, toContact, toPhoto, toProject, toSettings } from '@/server/content/mappers'
 import type { PhotoRow, ProjectRow, PublicSettingsRow } from '@/server/db/types'
 
 function photoRow(over: Partial<PhotoRow> = {}): PhotoRow {
@@ -120,6 +120,20 @@ describe('toSettings / toAbout / toContact con respaldo de la semilla', () => {
     expect(toAbout({})).toEqual(seedAboutPage)
   })
 
+  it('el retrato se resuelve por id con base de medios y alt', () => {
+    const a = toAbout({ portrait: { photoId: 'a', alt: { es: 'Yo' } } }, new Map([['a', photoRow({ id: 'a' })]]), 'https://m')
+    expect(a.portrait.base).toBe('https://m/p/a')
+    expect(a.portrait.alt).toEqual({ es: 'Yo' })
+  })
+
+  it('retrato desconocido o sin alt es → retrato de la semilla con aviso', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const photos = new Map([['a', photoRow({ id: 'a' })]])
+    expect(toAbout({ portrait: { photoId: 'zzz', alt: { es: 'x' } } }, photos, 'https://m').portrait).toEqual(seedAboutPage.portrait)
+    expect(toAbout({ portrait: { photoId: 'a', alt: { es: ' ' } } }, photos, 'https://m').portrait).toEqual(seedAboutPage.portrait)
+    expect(warn.mock.calls.some((c) => String(c[0]).includes('about.portrait'))).toBe(true)
+  })
+
   it('about válido de la base gana (campos que faltan vienen de la semilla)', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const a = toAbout({ title: { es: 'Yo' }, scene: 'grafito' })
@@ -138,21 +152,31 @@ describe('toSettings / toAbout / toContact con respaldo de la semilla', () => {
 
 describe('resolveHomePhotos', () => {
   const lookup = new Map([['a', photoRow({ id: 'a' })], ['b', photoRow({ id: 'b' })]])
+  const ref = (photoId: string, es = `alt ${photoId}`) => ({ photoId, alt: { es, en: `en ${photoId}` } })
+  const hero = (photos: unknown[]) => ({ id: 'h', type: 'hero', scene: 'grafito', style: 'collage', title: { es: 't' }, kicker: { es: 'k' }, photos })
+  const textImage = (id: string, photo: unknown) => ({ id, type: 'textImage', scene: 'papel', title: { es: 't' }, body: { es: 'b' }, side: 'left', photo })
 
-  it('resuelve photoIds/photoId a Photo y omite ids desconocidos', () => {
-    const out = resolveHomePhotos(
-      [
-        { id: 'h', type: 'hero', scene: 'grafito', style: 'collage', title: { es: 't' }, kicker: { es: 'k' }, photoIds: ['a', 'zzz', 'b'] },
-        { id: 'ti', type: 'textImage', scene: 'papel', title: { es: 't' }, body: { es: 'b' }, side: 'left', photoId: 'a' },
-        { id: 'x', type: 'textImage', scene: 'papel', title: { es: 't' }, body: { es: 'b' }, side: 'left', photoId: 'zzz' },
-      ],
-      lookup,
-      'https://m',
-    )
+  it('resuelve referencias, pasa el alt y omite ids desconocidos', () => {
+    const out = resolveHomePhotos([hero([ref('a'), ref('zzz'), ref('b')]), textImage('ti', ref('a'))], lookup, 'https://m')
     expect(out.map((s) => s.id)).toEqual(['h', 'ti'])
-    const hero = out[0] as { photos: { id: string; base: string }[] }
-    expect(hero.photos.map((p) => p.id)).toEqual(['a', 'b'])
-    expect(hero.photos[0].base).toBe('https://m/p/a')
+    const photos = (out[0] as { photos: { id: string; base: string; alt: unknown }[] }).photos
+    expect(photos.map((p) => p.id)).toEqual(['a', 'b'])
+    expect(photos[0].base).toBe('https://m/p/a')
+    expect(photos[0].alt).toEqual({ es: 'alt a', en: 'en a' })
+  })
+
+  it('una foto sin alt en español se descarta', () => {
+    const out = resolveHomePhotos([hero([ref('a', ''), ref('b')])], lookup, 'https://m')
+    expect((out[0] as { photos: { id: string }[] }).photos.map((p) => p.id)).toEqual(['b'])
+  })
+
+  it('una sección sin su foto obligatoria se descarta', () => {
+    const out = resolveHomePhotos([textImage('x', ref('zzz')), textImage('y', ref('a', ''))], lookup, 'https://m')
+    expect(out).toEqual([])
+  })
+
+  it('storedPhotoIds junta home y retrato sin repetir', () => {
+    expect(storedPhotoIds([hero([ref('a')]), textImage('t', ref('b'))], { portrait: ref('a') }).sort()).toEqual(['a', 'b'])
   })
 
   it('home vacío sigue vacío', () => {
