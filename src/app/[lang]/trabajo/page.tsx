@@ -1,12 +1,40 @@
-import { PlaceholderPage } from '@/components/page/PlaceholderPage'
+import type { Metadata } from 'next'
+import { Scene } from '@/components/theme/Scene'
+import { WorkArchive } from '@/components/work/WorkArchive'
+import { getContentSource } from '@/content/source'
+import { isLocale } from '@/i18n/config'
 
 const COPY = {
-  es: { title: 'Trabajo', text: 'Eventos, arquitectura e inspiración.' },
-  en: { title: 'Work', text: 'Events, architecture and inspiration.' },
+  es: { title: 'Trabajo', kicker: 'Archivo', intro: 'Eventos, arquitectura e inspiración.' },
+  en: { title: 'Work', kicker: 'Archive', intro: 'Events, architecture and inspiration.' },
 } as const
 
-export default async function Page({ params }: PageProps<'/[lang]/trabajo'>) {
+export async function generateMetadata({ params }: PageProps<'/[lang]/trabajo'>): Promise<Metadata> {
   const { lang } = await params
-  const copy = lang === 'en' ? COPY.en : COPY.es
-  return <PlaceholderPage scene="grafito" meta="01 / ARCHIVO" title={copy.title} text={copy.text} />
+  return { title: (lang === 'en' ? COPY.en : COPY.es).title }
+}
+
+export default async function WorkPage({ params }: PageProps<'/[lang]/trabajo'>) {
+  const { lang } = await params
+  const locale = isLocale(lang) ? lang : 'es'
+  const c = COPY[locale]
+  const projects = await getContentSource().getProjects()
+  return (
+    <main>
+      <Scene name="grafito" className="pb-24 pt-36">
+        <div className="container-site">
+          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.25em] text-accent">
+            01 / {c.kicker}
+          </p>
+          <h1 tabIndex={-1} className="display mt-4 text-[clamp(4rem,15vw,13rem)] outline-none">
+            {c.title}
+          </h1>
+          <p className="mt-4 max-w-prose text-muted">{c.intro}</p>
+          <div className="mt-16">
+            <WorkArchive projects={projects} locale={locale} />
+          </div>
+        </div>
+      </Scene>
+    </main>
+  )
 }
