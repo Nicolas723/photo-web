@@ -47,6 +47,9 @@ type Props = Partial<Actions> & {
   mediaBaseUrl: string
   confirmFn?: (message: string) => boolean
   debounceMs?: number
+  /** Solo galería: casillas de selección (para pasar fotos al portafolio). */
+  selectedIds?: ReadonlySet<string>
+  onToggleSelect?: (photoId: string) => void
 }
 
 type ItemProps = {
@@ -58,9 +61,11 @@ type ItemProps = {
   onCover: () => void
   onRemove: () => void
   onDelete: () => void
+  selected?: boolean
+  onToggleSelect?: () => void
 }
 
-function PhotoItem({ photo, index, src, gallery, saveAlt, onCover, onRemove, onDelete }: ItemProps) {
+function PhotoItem({ photo, index, src, gallery, saveAlt, onCover, onRemove, onDelete, selected, onToggleSelect }: ItemProps) {
   const [status, setStatus] = useState('')
   const [failed, setFailed] = useState(false)
   const [missing, setMissing] = useState(!photo.alt.es.trim())
@@ -96,6 +101,19 @@ function PhotoItem({ photo, index, src, gallery, saveAlt, onCover, onRemove, onD
       )}
       <div className="grid gap-3">
         <p className="break-all font-mono text-xs text-muted">{photo.name}</p>
+        {gallery && onToggleSelect && (
+          <label className="flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-widest">
+            <input
+              type="checkbox"
+              checked={!!selected}
+              disabled={photo.status !== 'ready'}
+              onChange={onToggleSelect}
+              aria-label={`Seleccionar ${photo.name}`}
+              className="size-5"
+            />
+            Seleccionar
+          </label>
+        )}
         {!gallery && (
         <form
           className="grid gap-3"
@@ -152,6 +170,8 @@ export function PhotoGrid({
   onDelete = deletePhoto,
   confirmFn = (m) => window.confirm(m),
   debounceMs = 600,
+  selectedIds,
+  onToggleSelect,
 }: Props) {
   const gallery = variant === 'gallery'
   const [photos, setPhotos] = useState(initial)
@@ -289,6 +309,8 @@ export function PhotoGrid({
             onCover={() => cover(p)}
             onRemove={() => remove(p)}
             onDelete={() => destroy(p)}
+            selected={selectedIds?.has(p.photoId)}
+            onToggleSelect={onToggleSelect ? () => onToggleSelect(p.photoId) : undefined}
           />
         )}
       />

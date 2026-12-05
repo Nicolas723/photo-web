@@ -1,5 +1,6 @@
 import 'server-only'
 import {
+  CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   PutObjectCommand,
@@ -144,4 +145,18 @@ export async function deleteObjects(bucket: Bucket, keys: string[]): Promise<voi
       throw new Error(`R2 no pudo borrar ${res.Errors.length} objeto(s): ${codes}`)
     }
   }
+}
+
+/** Copia un objeto dentro del bucket privado (el servidor no descarga el original). */
+export async function copyObject(srcKey: string, dstKey: string): Promise<void> {
+  const env = requireEnv()
+  const bucket = bucketName(env, 'private')
+  await r2Client().send(
+    new CopyObjectCommand({
+      Bucket: bucket,
+      Key: dstKey,
+      // CopySource lleva el nombre del bucket y la clave codificada por segmentos.
+      CopySource: `${bucket}/${srcKey.split('/').map(encodeURIComponent).join('/')}`,
+    }),
+  )
 }

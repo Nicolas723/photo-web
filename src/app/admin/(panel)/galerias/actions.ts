@@ -13,6 +13,8 @@ import {
   setGalleryPhotoOrder,
   updateGallery,
 } from '@/server/admin/galleries'
+import { createDraftProject } from '@/server/admin/to-portfolio'
+import { CATEGORIES, type Category } from '@/content/model'
 import { r2Storage } from '@/server/media/storage'
 
 // Los cambios de galerías son privados: no invalidan la caché `content` del sitio público.
@@ -95,4 +97,21 @@ export async function removeGalleryPhoto(galleryId: string, photoId: string): Pr
   if (!idSchema.safeParse(galleryId).success || !idSchema.safeParse(photoId).success) return { ok: false, error: 'invalid' }
   const r = await removePhoto(auth.db, r2Storage, galleryId, photoId)
   return r.ok ? { ok: true } : { ok: false, error: r.code }
+}
+
+const draftSchema = z.object({
+  title: z.object({ es: z.string().trim().min(1).max(200), en: z.string().trim().max(200).nullable().optional() }),
+  category: z.enum(CATEGORIES as [Category, ...Category[]]),
+})
+
+/** Crea el proyecto borrador que recibirá las fotos pasadas al portafolio. Las copias las hace la ruta, de una en una. */
+export async function createDraftProjectForPortfolio(
+  input: { title: { es: string; en?: string | null }; category: Category },
+): Promise<{ ok: true; id: string } | { ok: false; error: 'unauthorized' | 'forbidden' | 'invalid' | 'failed' }> {
+  const auth = await requireAdminAction()
+  if (!auth.ok) return { ok: false, error: auth.error }
+  const parsed = draftSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'invalid' }
+  const r = await createDraftProject(auth.db, parsed.data)
+  return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.code }
 }

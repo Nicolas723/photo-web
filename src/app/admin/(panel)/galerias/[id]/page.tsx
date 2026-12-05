@@ -8,17 +8,18 @@ import { DeleteGallery } from '@/components/admin/DeleteGallery'
 import { GalleryActivity } from '@/components/admin/GalleryActivity'
 import { GalleryLink, ResetPassword } from '@/components/admin/GalleryAccess'
 import { GalleryForm } from '@/components/admin/GalleryForm'
-import { PhotoGrid } from '@/components/admin/PhotoGrid'
+import { GalleryPhotos } from '@/components/admin/GalleryPhotos'
 import { RegeneratePreviews } from '@/components/admin/RegeneratePreviews'
 import { getAdminDb } from '@/server/admin/dal'
 import { getGallery, getGalleryActivity, listGalleryPhotos } from '@/server/admin/galleries'
+import { listProjects } from '@/server/admin/projects'
 import { siteOrigin } from '@/server/admin/origin'
 import { sweepAbandonedUploads } from '@/server/admin/sweep'
 import { hasBackend } from '@/server/env'
 import { galleryPreviewKey } from '@/server/media/keys'
 import { r2Storage } from '@/server/media/storage'
 import { presignDownload } from '@/server/r2'
-import { removeGalleryPhoto, reorderGalleryPhotos, saveGallery } from '../actions'
+import { createDraftProjectForPortfolio, removeGalleryPhoto, reorderGalleryPhotos, saveGallery } from '../actions'
 
 type Tab = 'datos' | 'fotos' | 'actividad'
 const TABS: { key: Tab; label: string }[] = [
@@ -58,8 +59,9 @@ async function Edit({ params, searchParams }: { params: Promise<{ id: string }>;
     } catch (e) {
       console.error('[admin] limpieza de subidas abandonadas falló', e instanceof Error ? e.message : e)
     }
-    const [photos, settings] = await Promise.all([
+    const [photos, projects, settings] = await Promise.all([
       listGalleryPhotos(db, id),
+      listProjects(db),
       db.from('site_settings').select('gallery_photo_limit').eq('id', 1).maybeSingle(),
     ])
     const limit = Number((settings.data as { gallery_photo_limit?: number } | null)?.gallery_photo_limit ?? 50)
@@ -76,13 +78,13 @@ async function Edit({ params, searchParams }: { params: Promise<{ id: string }>;
           <h2 id="photos-title" className="text-xl font-semibold tracking-tight">
             Fotos de la galería ({photos.length}/{limit})
           </h2>
-          <PhotoGrid
-            projectId={id}
-            variant="gallery"
+          <GalleryPhotos
+            galleryId={id}
             photos={withThumbs}
-            mediaBaseUrl=""
+            projects={projects.map((p) => ({ id: p.id, title: p.title.es }))}
             onReorder={reorderGalleryPhotos}
             onRemove={removeGalleryPhoto}
+            onCreateProject={createDraftProjectForPortfolio}
           />
         </section>
       </>
