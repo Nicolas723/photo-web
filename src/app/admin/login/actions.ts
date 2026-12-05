@@ -1,5 +1,6 @@
 'use server'
 
+import { draftMode } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { safeAdminNext } from '@/lib/admin/safe-next'
@@ -32,6 +33,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 }
 
 export async function signOut(): Promise<void> {
+  ;(await draftMode()).disable() // la vista previa no sobrevive a la sesión
   if (hasBackend()) {
     const supabase = await createSupabaseServerClient()
     await supabase.auth.signOut()

@@ -94,6 +94,7 @@ describe('publishDrafts / discardDrafts', () => {
     expect(await publishDrafts()).toEqual({ ok: true })
     expect(st.writes.mock.calls).toEqual([['rpc', 'publish_site_drafts']])
     expect(updateTag).toHaveBeenCalledWith('content')
+    expect(st.disable).toHaveBeenCalledTimes(1) // sale de la vista previa tras publicar
   })
   it('discardDrafts: todos los *_draft a null en la fila 1, sin tocar la caché pública', async () => {
     const { discardDrafts } = await import('@/app/admin/(panel)/publicar/actions')

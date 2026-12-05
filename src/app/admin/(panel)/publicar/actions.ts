@@ -1,6 +1,7 @@
 'use server'
 
 import { refresh, updateTag } from 'next/cache'
+import { draftMode } from 'next/headers'
 import { requireAdminAction } from '@/server/auth'
 import { clearDrafts, publishSiteDrafts } from '@/server/admin/drafts'
 
@@ -17,6 +18,7 @@ export async function publishDrafts(): Promise<DraftActionResult> {
     return { ok: false, error: 'failed' }
   }
   updateTag('content')
+  ;(await draftMode()).disable() // ya no hay borrador que ver: se sale de la vista previa
   return { ok: true }
 }
 

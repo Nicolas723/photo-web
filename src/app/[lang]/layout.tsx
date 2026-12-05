@@ -8,6 +8,7 @@ import { MotionProvider } from '@/components/motion/MotionProvider'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { ViewCursor } from '@/components/motion/ViewCursor'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
+import { DraftModeBanner } from '@/components/admin/DraftModeBanner'
 import { DraftThemeBridge } from '@/components/motion/DraftThemeBridge'
 import { getContentSource, getPublishedSource, isDraftPreview } from '@/content/source'
 import { LOCALES, isLocale, isLocaleEnabled } from '@/i18n/config'
@@ -45,6 +46,7 @@ export default async function LangLayout({ children, params }: LayoutProps<'/[la
       </head>
       <body data-scene="grafito" className="relative min-h-dvh">
         {preview && <DraftThemeBridge />}
+        {preview && <DraftModeBanner />}
         <MotionProvider intensity={theme.motion.intensity}>
           <CurtainProvider>
             <SmoothScroll />
