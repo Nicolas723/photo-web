@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { ThemeEditor } from '@/components/admin/ThemeEditor'
 import { fetchTheme } from '@/server/content/queries'
 import { getAdminDb } from '@/server/admin/dal'
+import { readDraftRevision } from '@/server/admin/drafts'
 import { hasBackend } from '@/server/env'
 import { saveThemeDraft } from './actions'
 
@@ -11,8 +12,9 @@ async function Editor() {
   if (!hasBackend()) return <p className="font-mono text-sm text-muted">Sin backend: no se puede editar el tema.</p>
   const { db } = await getAdminDb() // verifica admin aquí: el layout no protege este segmento
   let initial
+  let rev
   try {
-    initial = await fetchTheme(db, 'draft') // borrador si existe; si no, lo publicado
+    ;[initial, rev] = await Promise.all([fetchTheme(db, 'draft'), readDraftRevision(db)]) // borrador si existe; si no, lo publicado
   } catch {
     return (
       <p role="alert" className="font-mono text-sm text-accent">
@@ -20,7 +22,7 @@ async function Editor() {
       </p>
     )
   }
-  return <ThemeEditor initial={initial} onSave={saveThemeDraft} />
+  return <ThemeEditor key={rev} initial={initial} onSave={saveThemeDraft} />
 }
 
 export default function ThemePage() {

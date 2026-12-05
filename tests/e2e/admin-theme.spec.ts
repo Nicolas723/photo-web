@@ -70,6 +70,13 @@ test.describe('admin: editor de tema', () => {
       page.once('dialog', (d) => d.accept())
       await page.getByRole('button', { name: 'Descartar' }).click()
       await expect(page.getByText('Cambios descartados.')).toBeVisible()
+      // I1: tras descartar, el editor y la vista previa vuelven a lo publicado (se remontan con datos frescos)
+      await expect(hex).toHaveValue(original.toLowerCase())
+      await expect(async () => {
+        const h = await page.locator('iframe[title="Vista previa del sitio"]').elementHandle()
+        const f = await h!.contentFrame()
+        expect((await accentOf(f!)).toLowerCase()).toBe(original.toLowerCase())
+      }).toPass({ timeout: 15_000 })
 
       await anonPage.reload()
       expect(await accentOf(anonPage)).toBe(original)

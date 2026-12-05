@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { HomeBuilder } from '@/components/admin/HomeBuilder'
 import { getAdminDb } from '@/server/admin/dal'
+import { readDraftRevision } from '@/server/admin/drafts'
 import { listPublishedProjects, readStoredHome } from '@/server/admin/home'
 import { listPickerPhotos } from '@/server/admin/photo-picker'
 import { hasBackend } from '@/server/env'
@@ -14,7 +15,7 @@ async function Builder() {
   const mediaBaseUrl = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? '').replace(/\/+$/, '')
   let data
   try {
-    data = await Promise.all([readStoredHome(db), listPickerPhotos(db), listPublishedProjects(db)])
+    data = await Promise.all([readStoredHome(db), listPickerPhotos(db), listPublishedProjects(db), readDraftRevision(db)])
   } catch {
     return (
       <p role="alert" className="font-mono text-sm text-accent">
@@ -22,8 +23,8 @@ async function Builder() {
       </p>
     )
   }
-  const [{ sections: initial, dropped }, photos, projects] = data
-  return <HomeBuilder initial={initial} dropped={dropped} photos={photos} projects={projects} mediaBaseUrl={mediaBaseUrl} onSave={saveHomeDraft} />
+  const [{ sections: initial, dropped }, photos, projects, rev] = data
+  return <HomeBuilder key={rev} initial={initial} dropped={dropped} photos={photos} projects={projects} mediaBaseUrl={mediaBaseUrl} onSave={saveHomeDraft} />
 }
 
 export default function HomePage() {

@@ -69,3 +69,14 @@ export async function publishSiteDrafts(db: SupabaseClient): Promise<void> {
   const { error } = await db.rpc('publish_site_drafts')
   if (error) throw new Error(`No se pudieron publicar los borradores: ${error.message}`)
 }
+
+/**
+ * Revisión del contenido global: `updated_at` de `site_settings`, que el trigger renueva en cada
+ * update (guardar borrador, publicar o descartar). Las páginas del panel la usan como `key` de los
+ * editores para que se remonten con datos frescos tras "Descartar".
+ */
+export async function readDraftRevision(db: SupabaseClient): Promise<string> {
+  const { data, error } = await db.from('site_settings').select('updated_at').eq('id', 1).maybeSingle()
+  if (error) throw new Error(`No se pudo leer la revisión: ${error.message}`)
+  return String((data as { updated_at?: string } | null)?.updated_at ?? '0')
+}

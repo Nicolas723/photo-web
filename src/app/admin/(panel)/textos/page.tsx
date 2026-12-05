@@ -4,6 +4,8 @@ import { AboutEditor, type AboutInitial } from '@/components/admin/AboutEditor'
 import { ContactEditor } from '@/components/admin/ContactEditor'
 import type { Lt } from '@/components/admin/text-form'
 import { getAdminDb } from '@/server/admin/dal'
+import { readDraftRevision } from '@/server/admin/drafts'
+import { readStoredPortrait } from '@/server/admin/home'
 import { listPickerPhotos } from '@/server/admin/photo-picker'
 import { fetchAbout, fetchContact } from '@/server/content/queries'
 import { hasBackend } from '@/server/env'
@@ -17,7 +19,7 @@ async function Editors() {
   const mediaBaseUrl = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? '').replace(/\/+$/, '')
   let data
   try {
-    data = await Promise.all([fetchAbout(db, mediaBaseUrl, 'draft'), fetchContact(db, 'draft'), listPickerPhotos(db)])
+    data = await Promise.all([fetchAbout(db, mediaBaseUrl, 'draft'), fetchContact(db, 'draft'), listPickerPhotos(db), readDraftRevision(db), readStoredPortrait(db)])
   } catch {
     return (
       <p role="alert" className="font-mono text-sm text-accent">
@@ -26,14 +28,14 @@ async function Editors() {
     )
   }
   {
-    const [about, contact, photos] = data
+    const [about, contact, photos, rev, portrait] = data
     const aboutInitial: AboutInitial = {
       scene: about.scene,
       title: lt(about.title),
       intro: lt(about.intro),
       body: about.body.map(lt),
       facts: about.facts.map((f) => ({ label: lt(f.label), value: lt(f.value) })),
-      portrait: about.portrait ? { photoId: about.portrait.id, alt: { es: about.portrait.alt.es, en: about.portrait.alt.en ?? null } } : null,
+      portrait, // referencia guardada tal cual: guardar nunca la pierde
     }
     return (
       <>
@@ -41,13 +43,13 @@ async function Editors() {
           <h2 id="about-title" className="text-2xl font-semibold tracking-tight">
             Sobre mí
           </h2>
-          <AboutEditor initial={aboutInitial} photos={photos} mediaBaseUrl={mediaBaseUrl} />
+          <AboutEditor key={`a-${rev}`} initial={aboutInitial} photos={photos} mediaBaseUrl={mediaBaseUrl} />
         </section>
         <section aria-labelledby="contact-title" className="grid gap-6">
           <h2 id="contact-title" className="text-2xl font-semibold tracking-tight">
             Contacto
           </h2>
-          <ContactEditor initial={{ scene: contact.scene, title: lt(contact.title), intro: lt(contact.intro), projectTypes: contact.projectTypes.map(lt) }} />
+          <ContactEditor key={`c-${rev}`} initial={{ scene: contact.scene, title: lt(contact.title), intro: lt(contact.intro), projectTypes: contact.projectTypes.map(lt) }} />
         </section>
       </>
     )
