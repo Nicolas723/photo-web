@@ -8,10 +8,11 @@ const NIGHT = { camera: 'Sony A7 IV', lens: '35mm f/1.4', aperture: 'f/1.8', shu
 const DAY = { camera: 'Fujifilm GFX 100S', lens: '23mm f/4', aperture: 'f/8', shutter: '1/250', iso: 100 }
 const FILM = { camera: 'Leica M6', lens: '50mm f/2', aperture: 'f/4', shutter: '1/60', iso: 400 }
 
-function project(p: Omit<Project, 'scene' | 'cover' | 'photos'> & { from: number; count: number; exif: object }): Project {
-  const photos = sampleSeries(p.from, p.count, p.title, p.exif)
-  const { from: _from, count: _count, exif: _exif, ...rest } = p
-  return { ...rest, scene: DEFAULT_SCENE[p.category], cover: photos[0], photos }
+type Series = { from: number; count: number; exif: object }
+
+function project({ from, count, exif, ...p }: Omit<Project, 'scene' | 'cover' | 'photos'> & Series): Project {
+  const photos = sampleSeries(from, count, p.title, exif)
+  return { ...p, scene: DEFAULT_SCENE[p.category], cover: photos[0], photos }
 }
 
 export const seedProjects: Project[] = [
