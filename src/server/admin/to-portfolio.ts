@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CATEGORIES, type Category } from '@/content/model'
 import type { LocalizedText } from '@/i18n/localize'
+import { deleteUnusedPhotos } from '@/server/admin/photo-refs'
 import { addPhotos } from '@/server/admin/project-photos'
 import { createProject, projectInputSchema } from '@/server/admin/projects'
 import { originalKey } from '@/server/media/keys'
@@ -64,9 +65,13 @@ export async function copyGalleryPhotoToPortfolio(
   })
   if (ins.error) return { status: 500, error: 'internal' }
 
-  const markError = async (message: string) => {
-    const r = await db.from('photos').update({ status: 'error', error: message }).eq('id', newId)
-    if (r.error) console.error(`[to-portfolio] no se pudo marcar error photo=${newId}`)
+  // Un fallo tras insertar la fila no debe dejar una foto invisible: se retira la fila y sus objetos.
+  const discard = async () => {
+    try {
+      await deleteUnusedPhotos(db, storage, [newId])
+    } catch (e) {
+      console.error(`[to-portfolio] no se pudo retirar la copia fallida photo=${newId}: ${e instanceof Error ? e.name : 'desconocido'}`)
+    }
   }
 
   try {
@@ -84,15 +89,17 @@ export async function copyGalleryPhotoToPortfolio(
     processed = await processUpload(db, newId, storage)
   } catch (e) {
     console.error(`[to-portfolio] procesado falló photo=${newId}: ${e instanceof Error ? e.name : 'desconocido'}`)
-    await markError('No se pudo procesar la foto copiada.')
+    await discard()
     return { status: 500, error: 'internal' }
   }
-  // processUpload ya deja la fila en `error` con su mensaje cuando falla.
-  if (processed.status !== 200) return { status: processed.status === 422 ? 422 : 500, error: processed.error }
+  if (processed.status !== 200) {
+    await discard()
+    return { status: processed.status === 422 ? 422 : 500, error: processed.error }
+  }
 
   const added = await addPhotos(db, input.projectId, [newId])
   if (!added.ok) {
-    await markError('No se pudo añadir la foto copiada al proyecto.')
+    await discard()
     return { status: 500, error: 'link-failed' }
   }
   return { status: 200, photoId: newId, projectPublished }

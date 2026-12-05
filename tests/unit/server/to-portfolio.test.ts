@@ -56,11 +56,11 @@ function fakeDb(opts: { inGallery?: boolean; source?: Row | null; project?: Row 
             const row = created[0] ?? {}
             return { data: { ...row, ...patch, kind: 'portfolio' }, error: null }
           }
-          if (has('in')) return { data: created.map((r) => ({ id: r.id, kind: 'portfolio' })), error: null }
+          if (has('in')) return { data: created.map((r) => ({ id: r.id, kind: 'portfolio', original_key: r.original_key })), error: null }
           return { data: source, error: null }
         }
-        if (table === 'gallery_photos') return { data: inGallery ? { photo_id: SRC } : null, error: null }
-        if (table === 'projects') return { data: project, error: null }
+        if (table === 'gallery_photos') return has('in') ? { data: [], error: null } : { data: inGallery ? { photo_id: SRC } : null, error: null }
+        if (table === 'projects') return { data: has('in') ? [] : project, error: null }
         if (table === 'site_settings') return { data: { storage_limit_bytes: usage.limit ?? 9e9, write_ops_limit: usage.opsLimit ?? 1e6 }, error: null }
         if (table === 'storage_usage_monthly') return { data: usage.ops ? { write_ops: usage.ops } : null, error: null }
         if (table === 'project_photos') {
@@ -179,12 +179,22 @@ describe('POST to-portfolio', () => {
     expect(f.rows.deletes).toBe(1)
   })
 
-  it('si falla el enlace al proyecto, la fila nueva queda en error con mensaje en español', async () => {
-    const f = fakeDb({ failLink: true }); await setup(f)
+  it('si falla el enlace al proyecto, la fila nueva y sus objetos se retiran (sin huérfanas invisibles)', async () => {
+    const f = fakeDb({ failLink: true }); const s = await setup(f)
     const r = await call()
     expect(r.status).toBe(500)
-    expect(f.rows.updates.at(-1)).toMatchObject({ status: 'error', error: expect.stringContaining('proyecto') })
-    expect(f.rows.deletes).toBe(0)
+    expect(f.rows.deletes).toBe(1)
+    const newId = String(f.rows.inserted[0].id)
+    expect(s.keys().filter((k) => k.includes(newId))).toEqual([])
+    expect(s.keys()).toContain(`originals/${SRC}/boda.jpg`)
+  })
+
+  it('si falla el procesado, la fila nueva se retira', async () => {
+    const f = fakeDb(); const s = await setup(f)
+    await s.put('private', `originals/${SRC}/boda.jpg`, Buffer.from('no es una imagen'), 'image/jpeg')
+    const r = await call()
+    expect(r.status).toBe(422)
+    expect(f.rows.deletes).toBe(1)
   })
 })
 
