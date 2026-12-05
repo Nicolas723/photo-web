@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { draftProject, integrationEnv, photoRow } from './helpers'
+
+describe.skipIf(!integrationEnv())('RLS', () => {
+  it('anon no ve proyectos sin publicar y sí los publicados', async () => {
+    const { admin, anon } = integrationEnv()!
+    const slug = `rls-${Date.now()}`
+    try {
+      await admin
+        .from('projects')
+        .insert([draftProject(slug), { ...draftProject(`${slug}-pub`), published: true }])
+        .throwOnError()
+      const { data } = await anon.from('projects').select('slug').in('slug', [slug, `${slug}-pub`])
+      expect(data?.map((r) => r.slug)).toEqual([`${slug}-pub`])
+    } finally {
+      await admin.from('projects').delete().like('slug', `${slug}%`)
+    }
+  })
+
+  it('anon no puede escribir', async () => {
+    const { admin, anon } = integrationEnv()!
+    const slug = `x-${Date.now()}`
+    try {
+      const { error } = await anon.from('projects').insert(draftProject(slug))
+      expect(error).not.toBeNull()
+    } finally {
+      await admin.from('projects').delete().eq('slug', slug)
+    }
+  })
+
+  it('anon lee ajustes publicados por la vista pero no la tabla con borradores', async () => {
+    const { anon } = integrationEnv()!
+    expect((await anon.from('site_settings').select('*')).data).toEqual([])
+    expect((await anon.from('public_site_settings').select('*')).error).toBeNull()
+  })
+
+  it('anon solo ve fotos ready de proyectos publicados', async () => {
+    const { admin, anon } = integrationEnv()!
+    const slug = `rls-ph-${Date.now()}`
+    const keys = ['ready-pub', 'pending-pub', 'ready-draft', 'ready-orphan'].map((k) => `${slug}-${k}`)
+    try {
+      const { data: photos } = await admin
+        .from('photos')
+        .insert([
+          photoRow(keys[0], 'ready'),
+          photoRow(keys[1], 'pending'),
+          photoRow(keys[2], 'ready'),
+          photoRow(keys[3], 'ready'),
+        ])
+        .select('id, original_key')
+        .throwOnError()
+      const id = (k: string) => photos!.find((p) => p.original_key === k)!.id as string
+      const { data: projects } = await admin
+        .from('projects')
+        .insert([
+          { ...draftProject(`${slug}-pub`), published: true },
+          draftProject(`${slug}-draft`),
+        ])
+        .select('id, slug')
+        .throwOnError()
+      const pid = (s: string) => projects!.find((p) => p.slug === s)!.id as string
+      await admin
+        .from('project_photos')
+        .insert([
+          { project_id: pid(`${slug}-pub`), photo_id: id(keys[0]), position: 0, alt: { es: 'a' } },
+          { project_id: pid(`${slug}-pub`), photo_id: id(keys[1]), position: 1, alt: { es: 'b' } },
+          { project_id: pid(`${slug}-draft`), photo_id: id(keys[2]), position: 0, alt: { es: 'c' } },
+        ])
+        .throwOnError()
+      const { data } = await anon.from('photos').select('original_key').in('original_key', keys)
+      expect(data?.map((r) => r.original_key)).toEqual([keys[0]])
+      const { data: links } = await anon
+        .from('project_photos')
+        .select('project_id')
+        .in('project_id', [pid(`${slug}-pub`), pid(`${slug}-draft`)])
+      expect(new Set(links?.map((l) => l.project_id))).toEqual(new Set([pid(`${slug}-pub`)]))
+    } finally {
+      await admin.from('projects').delete().like('slug', `${slug}%`)
+      await admin.from('photos').delete().like('original_key', `${slug}%`)
+    }
+  })
+})
