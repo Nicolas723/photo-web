@@ -1,12 +1,21 @@
-import { PlaceholderPage } from '@/components/page/PlaceholderPage'
+import type { Metadata } from 'next'
+import { AboutView } from '@/components/about/AboutView'
+import { getContentSource } from '@/content/source'
+import { isLocale } from '@/i18n/config'
+import { t } from '@/i18n/localize'
 
-const COPY = {
-  es: { title: 'Sobre mí', text: 'Una mirada cinematográfica.' },
-  en: { title: 'About', text: 'A cinematic eye.' },
-} as const
-
-export default async function Page({ params }: PageProps<'/[lang]/sobre-mi'>) {
+export async function generateMetadata({ params }: PageProps<'/[lang]/sobre-mi'>): Promise<Metadata> {
   const { lang } = await params
-  const copy = lang === 'en' ? COPY.en : COPY.es
-  return <PlaceholderPage scene="papel" meta="02 / AUTOR" title={copy.title} text={copy.text} />
+  const page = await getContentSource().getAboutPage()
+  return { title: t(page.title, isLocale(lang) ? lang : 'es') }
+}
+
+export default async function AboutPageRoute({ params }: PageProps<'/[lang]/sobre-mi'>) {
+  const { lang } = await params
+  const page = await getContentSource().getAboutPage()
+  return (
+    <main>
+      <AboutView page={page} locale={isLocale(lang) ? lang : 'es'} />
+    </main>
+  )
 }
