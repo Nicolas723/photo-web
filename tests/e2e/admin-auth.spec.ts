@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { createServerClient } from '@supabase/ssr'
 import { expect, test } from '@playwright/test'
 
 try {
@@ -70,5 +71,24 @@ test.describe('admin: login y protección', () => {
   test('usuario sin permisos: forbidden', async ({ page }) => {
     await fill(page, plainUser)
     await expect(page.locator('#login-error')).toHaveText('Esta cuenta no tiene acceso al panel.')
+  })
+
+  test('sesión sin permisos: /admin cae en el login y se queda (sin bucle)', async ({ page, context }) => {
+    const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+    const jar = new Map<string, string>()
+    const ssr = createServerClient(url!, publishable, {
+      cookies: {
+        getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+        setAll: (list) => list.forEach(({ name, value }) => jar.set(name, value)),
+      },
+    })
+    const { error } = await ssr.auth.signInWithPassword(plainUser)
+    if (error) throw new Error('No se pudo iniciar sesión con el usuario de prueba')
+    await context.addCookies([...jar].map(([name, value]) => ({ name, value, url: 'http://localhost:3100' })))
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
   })
 })

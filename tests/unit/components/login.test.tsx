@@ -37,7 +37,7 @@ it('safeAdminNext acepta rutas de admin', () => {
   expect(safeAdminNext('/admin/fotos?x=1')).toBe('/admin/fotos?x=1')
 })
 
-it.each(['//evil.com', '/admin//evil.com', 'https://evil.com', '/\evil.com', '/administracion', '/admin\n', '/admin\\x', null, undefined, ''])(
+it.each(['//evil.com', '/admin//evil.com', 'https://evil.com', '/\\evil.com', '/administracion', '/admin\n', '/admin\\x', null, undefined, ''])(
   'safeAdminNext rechaza %j',
   (v) => {
     expect(safeAdminNext(v as string | null | undefined)).toBe('/admin')

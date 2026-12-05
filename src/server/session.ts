@@ -38,7 +38,11 @@ export async function updateAdminSession(request: NextRequest): Promise<NextResp
     return res
   }
   if (!data.user && !isLogin) return redirectTo('/admin/login', `?next=${encodeURIComponent(pathname + search)}`)
-  if (data.user && isLogin) return redirectTo('/admin')
+  if (data.user && isLogin) {
+    // Solo los admins salen del login; una sesión sin permisos debe poder ver el formulario (evita bucle).
+    const { data: isAdmin } = await supabase.rpc('is_admin')
+    if (isAdmin === true) return redirectTo('/admin')
+  }
   return response
 }
 
