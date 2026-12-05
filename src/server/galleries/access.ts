@@ -80,6 +80,13 @@ export async function attemptLogin(
     .eq('gallery_id', g.id)
     .eq('ip_hash', ipHash)
     .gt('at', since)
+  // Limpieza de intentos fuera de la ventana (la tabla no crece sin fin). Best-effort: no cuenta para el límite.
+  try {
+    const purge = await db.from('gallery_access_attempts').delete().eq('gallery_id', g.id).lt('at', since)
+    if (purge.error) console.error('gallery attempts purge failed', purge.error.code ?? 'unknown')
+  } catch {
+    console.error('gallery attempts purge failed', 'unknown')
+  }
   if (mine.error || mine.count == null || mine.count > RATE_LIMIT.max) return { ok: false, error: 'rate' }
 
   const sinceGlobal = new Date(now.getTime() - GLOBAL_RATE.windowMs).toISOString()

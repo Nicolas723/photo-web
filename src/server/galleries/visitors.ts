@@ -27,14 +27,19 @@ export async function toggleFavorite(db: SupabaseClient, visitorId: string, phot
   return true
 }
 
-/** Favoritas del visitante que siguen en la galería (descarta fotos retiradas de ella). */
+/** Tope de fotos por galería que se leen para filtrar las favoritas (el límite de la galería es menor). */
+const GALLERY_PHOTOS_CAP = 500
+
+/**
+ * Favoritas del visitante que siguen en la galería (descarta fotos retiradas de ella).
+ * Se leen los ids de la galería (acotados) y se cruzan en memoria: nunca un `.in()` gigante.
+ */
 export async function listFavorites(db: SupabaseClient, visitorId: string, galleryId: string): Promise<string[]> {
-  const { data, error } = await db.from('gallery_favorites').select('photo_id').eq('visitor_id', visitorId)
-  if (error) throw new Error('favorites-failed')
-  const ids = ((data ?? []) as { photo_id: string }[]).map((r) => r.photo_id)
-  if (ids.length === 0) return ids
-  const inGallery = await db.from('gallery_photos').select('photo_id').eq('gallery_id', galleryId).in('photo_id', ids)
+  const inGallery = await db.from('gallery_photos').select('photo_id').eq('gallery_id', galleryId).limit(GALLERY_PHOTOS_CAP)
   if (inGallery.error) throw new Error('favorites-failed')
   const keep = new Set(((inGallery.data ?? []) as { photo_id: string }[]).map((r) => r.photo_id))
-  return ids.filter((id) => keep.has(id))
+  if (keep.size === 0) return []
+  const { data, error } = await db.from('gallery_favorites').select('photo_id').eq('visitor_id', visitorId)
+  if (error) throw new Error('favorites-failed')
+  return ((data ?? []) as { photo_id: string }[]).map((r) => r.photo_id).filter((id) => keep.has(id))
 }

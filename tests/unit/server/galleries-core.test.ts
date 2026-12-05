@@ -10,8 +10,8 @@ vi.mock('next/headers', () => ({
 
 type Row = Record<string, unknown>
 let seq = 0
-const failure = { count: false, insert: false }
-const state: { galleries: Row[]; attempts: Row[] } = { galleries: [], attempts: [] }
+const failure = { count: false, insert: false, purge: false }
+const state: { galleries: Row[]; attempts: Row[]; purges: Row[] } = { galleries: [], attempts: [], purges: [] }
 
 function fakeDb() {
   return {
@@ -60,9 +60,21 @@ function fakeDb() {
           }),
         }),
         delete: () => ({
-          eq: async (_c: string, id: number) => {
-            state.attempts = state.attempts.filter((a) => a.id !== id)
-            return { error: null }
+          eq: (c: string, v: unknown) => {
+            const apply = () => {
+              if (c === 'id') state.attempts = state.attempts.filter((a) => a.id !== v)
+              return { error: null }
+            }
+            // Éxito del login: delete().eq('id', …) se espera directamente; la purga encadena .lt('at', …).
+            return {
+              lt: async (_c: string, cutoff: string) => {
+                if (failure.purge) return { error: { code: 'x' } }
+                state.purges.push({ gallery_id: v, cutoff })
+                state.attempts = state.attempts.filter((a) => !(a.gallery_id === v && new Date(a.at as string) < new Date(cutoff)))
+                return { error: null }
+              },
+              then: (res: (r: unknown) => void) => res(apply()),
+            }
           },
         }),
       }
@@ -87,6 +99,8 @@ beforeEach(() => {
   state.attempts = []
   failure.count = false
   failure.insert = false
+  failure.purge = false
+  state.purges = []
   cookieStore.value = undefined
 })
 
@@ -184,6 +198,30 @@ describe('galleryState', () => {
 })
 
 describe('attemptLogin', () => {
+  it('purga los intentos de esa galería fuera de la ventana de 15 min y conserva el resto', async () => {
+    await gallery()
+    const old = new Date(now.getTime() - 16 * 60_000).toISOString()
+    const recent = new Date(now.getTime() - 5 * 60_000).toISOString()
+    state.attempts = [
+      { id: 901, gallery_id: 'g1', ip_hash: 'x', at: old },
+      { id: 902, gallery_id: 'g1', ip_hash: 'x', at: recent },
+      { id: 903, gallery_id: 'otra', ip_hash: 'x', at: old },
+    ]
+    await attemptLogin(db, TOKEN, 'mala', 'ip', now)
+    expect(state.purges).toEqual([{ gallery_id: 'g1', cutoff: new Date(now.getTime() - 15 * 60_000).toISOString() }])
+    expect(state.attempts.map((a) => a.id)).toEqual(expect.arrayContaining([902, 903]))
+    expect(state.attempts.map((a) => a.id)).not.toContain(901)
+  })
+
+  it('si la purga falla, el login sigue (best-effort) y se registra', async () => {
+    await gallery()
+    failure.purge = true
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await attemptLogin(db, TOKEN, 'correcta', 'ip', now)).toMatchObject({ ok: true })
+    expect(log).toHaveBeenCalledWith('gallery attempts purge failed', 'x')
+    log.mockRestore()
+  })
+
   it('correcto: exp = min(ttl, expires_at)', async () => {
     const g = await gallery()
     const r = await attemptLogin(db, TOKEN, 'correcta', 'ip', now)

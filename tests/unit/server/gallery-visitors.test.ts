@@ -12,6 +12,8 @@ const FOREIGN = '44444444-4444-4444-8444-444444444444'
 // --- BD en memoria mínima ---
 type Tables = { visitors: { id: string; gallery_id: string; name: string }[]; favs: { visitor_id: string; photo_id: string }[]; gp: { gallery_id: string; photo_id: string }[]; events: Record<string, unknown>[] }
 let t: Tables
+let inCalls = 0
+const limits: number[] = []
 function fake() {
   const filter = (rows: Record<string, unknown>[], conds: [string, unknown][]) => rows.filter((r) => conds.every(([k, v]) => (v && typeof v === 'object' && 'in' in v ? (v.in as unknown[]).includes(r[k]) : r[k] === v)))
   return {
@@ -27,7 +29,12 @@ function fake() {
           select() {
             return q
           },
+          limit(n: number) {
+            limits.push(n)
+            return q
+          },
           in(k: string, vs: unknown[]) {
+            inCalls++
             conds.push([k, { in: vs }])
             return q
           },
@@ -165,6 +172,19 @@ describe('listFavorites', () => {
       { visitor_id: VID, photo_id: FOREIGN },
     ]
     const { listFavorites } = await import('@/server/galleries/visitors')
+    t.gp = [{ gallery_id: GID, photo_id: PHOTO }]
+    inCalls = 0
     expect(await listFavorites(fake() as never, VID, GID)).toEqual([PHOTO])
+  })
+
+  it('cruza en memoria: acota la lectura de la galería y no usa .in()', async () => {
+    t.favs = [{ visitor_id: VID, photo_id: PHOTO }]
+    t.gp = [{ gallery_id: GID, photo_id: PHOTO }]
+    inCalls = 0
+    limits.length = 0
+    const { listFavorites } = await import('@/server/galleries/visitors')
+    await listFavorites(fake() as never, VID, GID)
+    expect(inCalls).toBe(0)
+    expect(limits).toEqual([500])
   })
 })
