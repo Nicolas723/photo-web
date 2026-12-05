@@ -21,6 +21,7 @@ function photoRow(over: Partial<PhotoRow> = {}): PhotoRow {
     error: null,
     created_at: null,
     processed_at: null,
+    processing_started_at: null,
     ...over,
   }
 }

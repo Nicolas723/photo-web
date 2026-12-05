@@ -21,6 +21,8 @@ export interface PhotoRow {
   error: string | null
   created_at: string | null
   processed_at: string | null
+  /** Inicio del bloqueo de procesamiento; permite reintentar filas abandonadas. */
+  processing_started_at: string | null
 }
 
 export interface ProjectRow {

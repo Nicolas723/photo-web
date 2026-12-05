@@ -85,12 +85,18 @@ export type ProcessUploadResult =
   | { status: 200; photo: PhotoRow }
   | { status: 404; error: 'not-found' }
   | { status: 409; error: 'already-processing-or-done' }
-  | { status: 422; error: 'missing' | 'unreadable' | 'too-large' }
+  | { status: 422; error: MediaProcessingError['reason'] }
   | { status: 500; error: 'internal' }
 
 const uuid = z.string().uuid()
 
-/** Bloquea por estado (pending/error → processing), procesa y deja la fila en ready o error. */
+/** Una fila en processing más vieja que esto se considera abandonada (timeout, OOM, redeploy). */
+export const STALE_PROCESSING_MS = 10 * 60_000
+
+/**
+ * Bloquea por estado (pending/error, o processing abandonado → processing), procesa y deja la fila
+ * en ready o error. El bloqueo es un único UPDATE … RETURNING: dos llamadas no pueden ganar a la vez.
+ */
 export async function processUpload(
   db: SupabaseClient,
   photoId: string,
@@ -98,11 +104,13 @@ export async function processUpload(
 ): Promise<ProcessUploadResult> {
   if (!uuid.safeParse(photoId).success) return { status: 404, error: 'not-found' }
 
+  const now = Date.now()
+  const cutoff = new Date(now - STALE_PROCESSING_MS).toISOString()
   const { data: locked, error: lockError } = await db
     .from('photos')
-    .update({ status: 'processing', error: null })
+    .update({ status: 'processing', error: null, processing_started_at: new Date(now).toISOString() })
     .eq('id', photoId)
-    .in('status', ['pending', 'error'])
+    .or(`status.in.(pending,error),and(status.eq.processing,processing_started_at.lt."${cutoff}")`)
     .select()
     .maybeSingle()
   if (lockError) {

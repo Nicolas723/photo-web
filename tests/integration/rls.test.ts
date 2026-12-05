@@ -81,6 +81,45 @@ describe.skipIf(!integrationEnv())('RLS', () => {
     }
   })
 
+  it('anon ve fotos ready referenciadas desde about/inicio publicados, no las de borradores ni huérfanas', async () => {
+    const { admin, anon } = integrationEnv()!
+    const slug = `rls-set-${Date.now()}`
+    const keys = ['portrait', 'hero', 'draft-only', 'orphan'].map((k) => `${slug}-${k}`)
+    // La base real tiene la semilla importada: se guarda y se restaura tal cual.
+    const { data: before } = await admin
+      .from('site_settings')
+      .select('home, about, about_draft')
+      .eq('id', 1)
+      .single()
+      .throwOnError()
+    try {
+      const { data: photos } = await admin
+        .from('photos')
+        .insert(keys.map((k) => photoRow(k, 'ready')))
+        .select('id, original_key')
+        .throwOnError()
+      const id = (k: string) => photos!.find((p) => p.original_key === k)!.id as string
+      const about = { ...(before!.about as object), portrait: { photoId: id(keys[0]), alt: { es: 'Retrato' } } }
+      const home = [
+        ...((before!.home as unknown[]) ?? []),
+        { id: `${slug}-hero`, type: 'hero', photos: [{ photoId: id(keys[1]), alt: { es: 'Hero' } }] },
+      ]
+      const aboutDraft = { portrait: { photoId: id(keys[2]), alt: { es: 'Borrador' } } }
+      await admin.from('site_settings').update({ about, home, about_draft: aboutDraft }).eq('id', 1).throwOnError()
+
+      const { data, error } = await anon.from('photos').select('original_key').in('original_key', keys)
+      expect(error).toBeNull()
+      expect(new Set(data?.map((r) => r.original_key))).toEqual(new Set([keys[0], keys[1]]))
+    } finally {
+      await admin
+        .from('site_settings')
+        .update({ home: before!.home, about: before!.about, about_draft: before!.about_draft })
+        .eq('id', 1)
+        .throwOnError()
+      await admin.from('photos').delete().like('original_key', `${slug}%`)
+    }
+  })
+
   it('usuario autenticado no admin solo ve proyectos publicados y no escribe', async () => {
     const { admin } = integrationEnv()!
     const slug = `rls-auth-${Date.now()}`

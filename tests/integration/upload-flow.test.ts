@@ -70,6 +70,26 @@ describe.skipIf(!env)('flujo de subida y procesamiento', () => {
     expect(data?.error).toMatch(/\S{3,}/)
   })
 
+  it('processing abandonado (más de 10 min) se reintenta; uno reciente → 409', async () => {
+    const mk = async (name: string, minutesAgo: number) => {
+      const up = await createUpload(env!.admin, { filename: name, contentType: 'image/jpeg', bytes: 1000 }, presignUpload)
+      created.push(up.photoId)
+      await env!.admin
+        .from('photos')
+        .update({ status: 'processing', processing_started_at: new Date(Date.now() - minutesAgo * 60_000).toISOString() })
+        .eq('id', up.photoId)
+        .throwOnError()
+      return up.photoId
+    }
+    const stale = await mk('atascada.jpg', 11)
+    const fresh = await mk('en-curso.jpg', 2)
+    // La atascada se vuelve a bloquear y llega a procesar (sin original → missing).
+    expect(await processUpload(env!.admin, stale, r2Storage)).toEqual({ status: 422, error: 'missing' })
+    expect(await processUpload(env!.admin, fresh, r2Storage)).toEqual({ status: 409, error: 'already-processing-or-done' })
+    const { data } = await env!.admin.from('photos').select('id, status').in('id', [stale, fresh])
+    expect(Object.fromEntries((data ?? []).map((r) => [r.id, r.status]))).toEqual({ [stale]: 'error', [fresh]: 'processing' })
+  })
+
   it('id inexistente → 404', async () => {
     const r = await processUpload(env!.admin, crypto.randomUUID(), r2Storage)
     expect(r.status).toBe(404)

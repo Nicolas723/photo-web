@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const supa = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('@/server/supabase', () => ({
@@ -103,7 +103,7 @@ function fakeDb(responses: Array<{ data?: unknown; error?: { message: string } |
       calls.push(call)
       const res = responses.shift() ?? { data: null, error: null }
       const chain: Record<string, unknown> = {}
-      for (const m of ['insert', 'update', 'select', 'eq', 'in', 'maybeSingle', 'single']) {
+      for (const m of ['insert', 'update', 'select', 'eq', 'in', 'or', 'maybeSingle', 'single']) {
         chain[m] = (...args: unknown[]) => {
           call.ops.push([m, args])
           return chain
@@ -161,5 +161,92 @@ describe('processUpload', () => {
     const r = await processUpload(db, ID, boom)
     expect(r).toEqual({ status: 500, error: 'internal' })
     expect((calls[1].ops[0][1][0] as { error: string }).error).toBe('Error interno al procesar la foto.')
+  })
+})
+
+describe('processUpload: reintento de filas atascadas en processing', () => {
+  const NOW = new Date('2026-12-05T12:00:00.000Z')
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** Base que evalúa el filtro del bloqueo contra una fila en memoria (como haría PostgREST). */
+  function lockingDb(row: { status: string; processing_started_at: string | null }) {
+    const updates: Array<Record<string, unknown>> = []
+    let filter = ''
+    const lockMatches = () => {
+      const m = /^status\.in\.\(pending,error\),and\(status\.eq\.processing,processing_started_at\.lt\."([^"]+)"\)$/.exec(filter)
+      if (!m) throw new Error(`filtro inesperado: ${filter}`)
+      if (row.status === 'pending' || row.status === 'error') return true
+      return row.status === 'processing' && row.processing_started_at !== null && row.processing_started_at < m[1]
+    }
+    const db = {
+      from() {
+        let update: Record<string, unknown> | null = null
+        let isLock = false
+        const chain: Record<string, unknown> = {}
+        for (const m of ['insert', 'select', 'eq', 'in', 'maybeSingle', 'single']) chain[m] = () => chain
+        chain.update = (u: Record<string, unknown>) => {
+          update = u
+          updates.push(u)
+          return chain
+        }
+        chain.or = (f: string) => {
+          filter = f
+          isLock = true
+          return chain
+        }
+        chain.then = (ok: (v: unknown) => unknown) => {
+          let data: unknown = null
+          if (isLock) {
+            if (lockMatches()) {
+              Object.assign(row, update)
+              data = { id: ID, original_key: `originals/${ID}/a.jpg`, mime: 'image/jpeg', ...row }
+            }
+          } else if (update) {
+            Object.assign(row, update) // marcar error
+          } else {
+            data = { id: ID } // comprobación de existencia
+          }
+          return Promise.resolve({ data, error: null }).then(ok)
+        }
+        return chain
+      },
+    }
+    return { db: db as never, updates, row }
+  }
+
+  it('fila en processing hace más de 10 minutos → se vuelve a bloquear y se procesa', async () => {
+    const stale = new Date(NOW.getTime() - 11 * 60_000).toISOString()
+    const { db, updates, row } = lockingDb({ status: 'processing', processing_started_at: stale })
+    const r = await processUpload(db, ID, memoryStorage())
+    // Bloqueada: llega a procesar (el original no existe en memoria → missing).
+    expect(r).toEqual({ status: 422, error: 'missing' })
+    expect(updates[0]).toMatchObject({ status: 'processing', error: null, processing_started_at: NOW.toISOString() })
+    expect(row.status).toBe('error')
+  })
+
+  it('fila en processing reciente → 409 sin tocarla', async () => {
+    const fresh = new Date(NOW.getTime() - 2 * 60_000).toISOString()
+    const { db, row } = lockingDb({ status: 'processing', processing_started_at: fresh })
+    expect(await processUpload(db, ID, memoryStorage())).toEqual({ status: 409, error: 'already-processing-or-done' })
+    expect(row).toEqual({ status: 'processing', processing_started_at: fresh })
+  })
+
+  it('pending y error se siguen bloqueando y guardan la hora de inicio', async () => {
+    for (const status of ['pending', 'error']) {
+      const { db, updates } = lockingDb({ status, processing_started_at: null })
+      expect((await processUpload(db, ID, memoryStorage())).status).toBe(422)
+      expect(updates[0].processing_started_at).toBe(NOW.toISOString())
+    }
+  })
+
+  it('ready nunca se vuelve a bloquear', async () => {
+    const { db } = lockingDb({ status: 'ready', processing_started_at: new Date(0).toISOString() })
+    expect((await processUpload(db, ID, memoryStorage())).status).toBe(409)
   })
 })
