@@ -28,3 +28,9 @@ export const PROXY_MATCHER = '/((?!_next/|api/)[^.]*)'
 export function matchesProxy(pathname: string): boolean {
   return /^\/((?!_next\/|api\/)[^.]*)$/.test(pathname)
 }
+
+/** Decisión del proxy: /admin queda fuera del enrutamiento de idiomas. */
+export function routeRequest(pathname: string, enabledLocales: Locale[]): { kind: 'admin' } | RouteDecision {
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return { kind: 'admin' }
+  return routeLocale(pathname, enabledLocales)
+}

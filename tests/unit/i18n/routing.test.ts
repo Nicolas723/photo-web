@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { matchesProxy, routeLocale } from '@/i18n/routing'
+import { matchesProxy, routeLocale, routeRequest } from '@/i18n/routing'
 
 it('reescribe español sin prefijo', () => {
   expect(routeLocale('/', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es' })
@@ -32,4 +32,11 @@ it('matcher: excluye internos, no rutas parecidas', () => {
   expect(matchesProxy('/api/x')).toBe(false)
   expect(matchesProxy('/_next/static/a.js')).toBe(false)
   expect(matchesProxy('/logo.svg')).toBe(false)
+})
+
+it('admin no pasa por el enrutamiento de idiomas', () => {
+  expect(routeRequest('/admin', ['es', 'en'])).toEqual({ kind: 'admin' })
+  expect(routeRequest('/admin/login', ['es', 'en'])).toEqual({ kind: 'admin' })
+  expect(routeRequest('/administracion', ['es', 'en'])).toEqual({ kind: 'rewrite', to: '/es/administracion' })
+  expect(routeRequest('/en/trabajo', ['es', 'en'])).toEqual({ kind: 'next' })
 })
