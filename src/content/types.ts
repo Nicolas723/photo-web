@@ -1,6 +1,7 @@
 import type { Locale } from '@/i18n/config'
 import type { LocalizedText } from '@/i18n/localize'
 import type { ThemeTokens } from '@/theme/types'
+import type { AboutPage, ContactPage, HomeSection, Project } from './model'
 
 export type SiteSettings = {
   siteName: string
@@ -13,4 +14,10 @@ export type SiteSettings = {
 export interface SiteContentSource {
   getTheme(): Promise<ThemeTokens>
   getSettings(): Promise<SiteSettings>
+  /** Proyectos publicados, ordenados por `order`. */
+  getProjects(): Promise<Project[]>
+  getProject(slug: string): Promise<Project | null>
+  getHomeSections(): Promise<HomeSection[]>
+  getAboutPage(): Promise<AboutPage>
+  getContactPage(): Promise<ContactPage>
 }
