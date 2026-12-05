@@ -39,7 +39,7 @@ it('Escape cierra la lista y devuelve el foco; al a√±adir el foco va a la secci√
   expect(trigger).toHaveFocus()
   await userEvent.click(trigger)
   await userEvent.click(screen.getByRole('button', { name: 'Frase' }))
-  const toggles = screen.getAllByRole('button', { name: 'Cerrar' })
+  const toggles = screen.getAllByRole('button', { name: /^Cerrar/ })
   expect(toggles[0]).toHaveFocus()
 })
 

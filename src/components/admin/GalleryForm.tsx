@@ -106,9 +106,10 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
             type="date"
             defaultValue={val('expiresOn', gallery?.expiresOn)}
             aria-invalid={err('expiresOn') ? true : undefined}
+            aria-describedby={err('expiresOn') ? 'gf-expires-err' : undefined}
             className={field}
           />
-          {err('expiresOn') && <p className="font-mono text-sm text-accent">{err('expiresOn')}</p>}
+          {err('expiresOn') && <p id="gf-expires-err" className="font-mono text-sm text-accent">{err('expiresOn')}</p>}
         </div>
         <div className="grid gap-1">
           <label htmlFor="gf-locale" className={label}>
@@ -158,7 +159,7 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
             <label htmlFor="gf-wm-text" className={label}>
               Texto
             </label>
-            <input id="gf-wm-text" name="wmText" maxLength={60} defaultValue={val('wmText', wm?.enabled ? wm.text : '')} aria-invalid={wmErr ? true : undefined} className={field} />
+            <input id="gf-wm-text" name="wmText" maxLength={60} defaultValue={val('wmText', wm?.enabled ? wm.text : '')} aria-invalid={wmErr ? true : undefined} aria-describedby={wmErr ? 'gf-wm-err' : undefined} className={field} />
           </div>
           <div className="grid gap-1">
             <label htmlFor="gf-wm-opacity" className={label}>
@@ -170,6 +171,7 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
               inputMode="decimal"
               defaultValue={val('wmOpacity', wm?.enabled ? Math.round(wm.opacity * 100) : 30)}
               aria-invalid={wmErr ? true : undefined}
+              aria-describedby={wmErr ? 'gf-wm-err' : undefined}
               className={field}
             />
           </div>
@@ -211,7 +213,7 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
           <label htmlFor="gf-default-view" className={label}>
             Vista por defecto
           </label>
-          <select id="gf-default-view" name="defaultView" defaultValue={val('defaultView', gallery?.gallery.defaultView ?? 'grid')} aria-invalid={viewErr ? true : undefined} className={field}>
+          <select id="gf-default-view" name="defaultView" defaultValue={val('defaultView', gallery?.gallery.defaultView ?? 'grid')} aria-invalid={viewErr ? true : undefined} aria-describedby={viewErr ? 'gf-views-err' : undefined} className={field}>
             {VIEW_IDS.map((v) => (
               <option key={v} value={v}>
                 {VIEW_LABEL[v].es}

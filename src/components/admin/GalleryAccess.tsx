@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { ModalDialog } from '@/components/ui/ModalDialog'
 import { resetGalleryPassword } from '@/app/admin/(panel)/galerias/actions'
 
 const btn =
@@ -21,11 +22,9 @@ async function copyText(text: string): Promise<boolean> {
  */
 export function AccessCodeDialog({ code, onClose }: { code: string; onClose: () => void }) {
   const [copied, setCopied] = useState<'ok' | 'fail' | ''>('')
-  const first = useRef<HTMLButtonElement>(null)
-  useEffect(() => first.current?.focus(), [])
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="code-title" className="grid w-full max-w-md gap-4 border border-line bg-bg p-6">
+    <ModalDialog labelledBy="code-title" onClose={onClose} escape={false} className="max-w-md">
+      <div className="grid gap-4">
         <h2 id="code-title" className="text-xl font-semibold tracking-tight">
           Código de acceso
         </h2>
@@ -37,7 +36,7 @@ export function AccessCodeDialog({ code, onClose }: { code: string; onClose: () 
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <button
-            ref={first}
+            data-autofocus
             type="button"
             className={btn}
             onClick={async () => setCopied((await copyText(code)) ? 'ok' : 'fail')}
@@ -52,7 +51,7 @@ export function AccessCodeDialog({ code, onClose }: { code: string; onClose: () 
           Ya lo he guardado
         </button>
       </div>
-    </div>
+    </ModalDialog>
   )
 }
 

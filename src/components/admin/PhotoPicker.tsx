@@ -1,7 +1,7 @@
 'use client'
 
-import { useId, useMemo, useRef, useState } from 'react'
-import { useDialog } from '@/components/ui/useDialog'
+import { useId, useMemo, useState } from 'react'
+import { ModalDialog } from '@/components/ui/ModalDialog'
 import type { PickerPhoto } from '@/server/admin/photo-picker'
 import type { PhotoRef } from '@/server/content/mappers'
 
@@ -17,10 +17,8 @@ type DialogProps = {
 
 /** Diálogo modal con las fotos listas (miniatura 480 webp) y filtro por proyecto. */
 export function PhotoPickerDialog({ photos, mediaBaseUrl, onPick, onClose }: DialogProps) {
-  const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const [project, setProject] = useState('')
-  useDialog(panel, onClose)
   const projects = useMemo(() => {
     const map = new Map<string, string>()
     for (const p of photos) for (const pr of p.projects) map.set(pr.id, pr.title)
@@ -29,13 +27,13 @@ export function PhotoPickerDialog({ photos, mediaBaseUrl, onPick, onClose }: Dia
   const shown = project ? photos.filter((p) => p.projects.some((pr) => pr.id === project)) : photos
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} className="grid max-h-[90vh] w-full max-w-4xl gap-4 overflow-auto bg-bg p-6 text-text">
+    <ModalDialog labelledBy={titleId} onClose={onClose} className="max-w-4xl">
+      <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 id={titleId} className="text-xl font-semibold tracking-tight">
             Elegir foto
           </h2>
-          <button type="button" className={btn} onClick={onClose}>
+          <button type="button" data-autofocus className={btn} onClick={onClose}>
             Cerrar
           </button>
         </div>
@@ -72,7 +70,7 @@ export function PhotoPickerDialog({ photos, mediaBaseUrl, onPick, onClose }: Dia
           </ul>
         )}
       </div>
-    </div>
+    </ModalDialog>
   )
 }
 

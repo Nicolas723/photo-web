@@ -19,7 +19,7 @@ const STATUS_TEXT: Record<FileState['status'], string> = {
   error: 'Error',
 }
 
-function Progress({ label, value }: { label: string; value: number }) {
+function Progress({ label, value, text }: { label: string; value: number; text: string }) {
   return (
     <div
       role="progressbar"
@@ -27,6 +27,7 @@ function Progress({ label, value }: { label: string; value: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
+      aria-valuetext={text}
       className="h-2 w-full bg-line"
     >
       <div className="h-full bg-text transition-[width]" style={{ width: `${value}%` }} />
@@ -183,7 +184,7 @@ export function BulkUploader({ projectId = '', galleryId, deps, onAdd = addPhoto
             <span className="font-mono text-[0.6875rem] uppercase tracking-widest text-muted">
               Progreso total{busy ? '' : ' (terminado)'}
             </span>
-            <Progress label="Progreso total" value={state.totalPct} />
+            <Progress label="Progreso total" value={state.totalPct} text={`${ready} de ${state.files.length} fotos listas, ${state.totalPct} %`} />
           </div>
           <ul aria-label="Cola de subida" className="grid gap-2">
             {state.files.map((f) => (
@@ -195,7 +196,7 @@ export function BulkUploader({ projectId = '', galleryId, deps, onAdd = addPhoto
                     {f.status === 'uploading' ? ` ${f.pct} %` : ''}
                   </span>
                 </div>
-                <Progress label={`Progreso de ${f.name}`} value={f.status === 'ready' || f.status === 'processing' ? 100 : f.pct} />
+                <Progress label={`Progreso de ${f.name}`} value={f.status === 'ready' || f.status === 'processing' ? 100 : f.pct} text={`${STATUS_TEXT[f.status]}, ${f.status === 'ready' || f.status === 'processing' ? 100 : f.pct} %`} />
                 {(f.status === 'error' || f.status === 'waiting') && (
                   <div className="flex gap-2">
                     {f.status === 'error' && (
@@ -213,7 +214,7 @@ export function BulkUploader({ projectId = '', galleryId, deps, onAdd = addPhoto
           </ul>
         </div>
       )}
-      <div aria-live="polite" className="sr-only">
+      <div role="status" className="sr-only">
         {announcement}
       </div>
     </section>

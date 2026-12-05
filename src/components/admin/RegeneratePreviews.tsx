@@ -18,6 +18,8 @@ export function RegeneratePreviews({ galleryId, photoIds, fetchFn = fetch }: {
   const router = useRouter()
   const [phase, setPhase] = useState<Phase>({ status: 'idle' })
   const cancelled = useRef(false)
+  // Anuncio para lectores: solo cada 10 % y al terminar (la barra y el texto visibles sí van foto a foto).
+  const [announce, setAnnounce] = useState('')
   const total = photoIds.length
   if (total === 0 && phase.status !== 'finished') return null
 
@@ -25,6 +27,7 @@ export function RegeneratePreviews({ galleryId, photoIds, fetchFn = fetch }: {
     cancelled.current = false
     let done = 0
     let failed = 0
+    setAnnounce('')
     setPhase({ status: 'running', done, of: total })
     for (const id of photoIds) {
       if (cancelled.current) break
@@ -36,8 +39,10 @@ export function RegeneratePreviews({ galleryId, photoIds, fetchFn = fetch }: {
       }
       done++
       setPhase({ status: 'running', done, of: total })
+      if (Math.floor((done * 10) / total) > Math.floor(((done - 1) * 10) / total) && done < total) setAnnounce(`${done} de ${total} fotos`)
     }
     setPhase({ status: 'finished', done, of: total, failed, cancelled: cancelled.current })
+    setAnnounce(`${cancelled.current ? 'Cancelado' : 'Terminado'}: ${done} de ${total} fotos${failed ? `, ${failed} con error` : ''}`)
     // El servidor recalcula cuántas siguen desactualizadas (las que fallaron o quedaron por cancelar).
     router.refresh()
   }
@@ -68,12 +73,16 @@ export function RegeneratePreviews({ galleryId, photoIds, fetchFn = fetch }: {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
+          aria-valuetext={`${phase.done} de ${phase.of} fotos`}
           className="h-2 w-full bg-line"
         >
           <div className="h-full bg-text transition-[width]" style={{ width: `${pct}%` }} />
         </div>
       )}
-      <p role="status" className="font-mono text-sm text-muted">
+      <p role="status" className="sr-only">
+        {announce}
+      </p>
+      <p aria-hidden className="font-mono text-sm text-muted">
         {phase.status === 'running' && `${phase.done} de ${phase.of}`}
         {phase.status === 'finished' &&
           `${phase.cancelled ? 'Cancelado' : 'Terminado'}: ${phase.done} de ${phase.of}${phase.failed ? `, ${phase.failed} con error` : ''}`}

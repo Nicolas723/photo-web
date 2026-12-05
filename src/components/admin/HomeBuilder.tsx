@@ -34,8 +34,18 @@ export function HomeBuilder({ initial, dropped = 0, photos, mediaBaseUrl, projec
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const focusId = useRef<string | null>(null)
+  const focusIdx = useRef<number | null>(null)
 
   // Tras añadir, el foco va al botón de la cabecera de la sección nueva.
+  // Tras quitar una sección el foco pasa a la siguiente (o la anterior); si no queda ninguna, a «Añadir sección».
+  useEffect(() => {
+    const at = focusIdx.current
+    if (at === null) return
+    focusIdx.current = null
+    const toggles = root.current?.querySelectorAll<HTMLElement>('[data-section-toggle]')
+    ;(toggles?.[Math.min(at, (toggles?.length ?? 1) - 1)] ?? trigger.current)?.focus()
+  }, [sections])
+
   useEffect(() => {
     if (!focusId.current) return
     root.current?.querySelector<HTMLElement>(`[data-section-toggle="${focusId.current}"]`)?.focus()
@@ -115,10 +125,13 @@ export function HomeBuilder({ initial, dropped = 0, photos, mediaBaseUrl, projec
                     <p className="truncate font-mono text-xs text-muted">{summarize(s)}</p>
                   </div>
                   <div className="flex gap-1">
-                    <button type="button" data-section-toggle={s.id} className={smallBtn} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : s.id)}>
+                    <button type="button" data-section-toggle={s.id} className={smallBtn} aria-expanded={expanded} aria-label={`${expanded ? 'Cerrar' : 'Editar'} ${SECTION_LABEL[s.type]} ${sections.indexOf(s) + 1}`} onClick={() => setOpen(expanded ? null : s.id)}>
                       {expanded ? 'Cerrar' : 'Editar'}
                     </button>
-                    <button type="button" className={smallBtn} aria-label={`Quitar ${SECTION_LABEL[s.type]} ${sections.indexOf(s) + 1}`} onClick={() => setSections((l) => l.filter((x) => x.id !== s.id))}>
+                    <button type="button" className={smallBtn} aria-label={`Quitar ${SECTION_LABEL[s.type]} ${sections.indexOf(s) + 1}`} onClick={() => {
+                        focusIdx.current = sections.indexOf(s)
+                        setSections((l) => l.filter((x) => x.id !== s.id))
+                      }}>
                       Quitar
                     </button>
                   </div>

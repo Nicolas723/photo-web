@@ -72,11 +72,11 @@ export function HeroEditor({ section, onChange, photos, mediaBaseUrl }: EditorPr
         <fieldset className="grid gap-3">
           <legend className={labelCls}>Video (MP4 o WebM, máx. 15 MB)</legend>
           {video?.src && <p className="break-all font-mono text-xs text-muted">{video.src}</p>}
-          <label className={`${smallBtn} w-fit cursor-pointer`}>
+          <label className={`${smallBtn} w-fit cursor-pointer focus-within:border-accent focus-within:text-accent focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
             {video?.src ? 'Cambiar video' : 'Subir video'}
             <input type="file" accept="video/mp4,video/webm" className="sr-only" disabled={progress !== null} onChange={(e) => upload(e.target.files?.[0])} />
           </label>
-          {progress !== null && <progress aria-label="Subida del video" max={100} value={progress} className="w-full" />}
+          {progress !== null && <progress aria-label="Subida del video" max={100} value={progress} aria-valuetext={`${progress} %`} className="w-full" />}
           {error && (
             <p role="alert" className="font-mono text-sm text-accent">
               {error}

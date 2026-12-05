@@ -90,7 +90,7 @@ function PhotoItem({ photo, index, src, gallery, saveAlt, onCover, onRemove, onD
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-[8rem_1fr]">
+    <div data-photo-row className="grid gap-3 md:grid-cols-[8rem_1fr]">
       {photo.status === 'ready' && src ? (
         // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada (480 px webp) servida desde R2
         <img src={src} alt={photo.alt.es || `Foto ${index + 1}`} width={128} height={96} className="h-24 w-32 object-cover" />
@@ -139,15 +139,15 @@ function PhotoItem({ photo, index, src, gallery, saveAlt, onCover, onRemove, onD
         {!gallery && missing && <p className="font-mono text-sm text-accent">Falta texto alternativo</p>}
         <div className="flex flex-wrap gap-2">
           {!gallery && (
-            <button type="button" className={btn} aria-pressed={photo.isCover} onClick={onCover}>
+            <button type="button" className={btn} aria-pressed={photo.isCover} aria-label={`Portada de ${photo.name}`} onClick={onCover}>
               Portada
             </button>
           )}
-          <button type="button" className={btn} onClick={onRemove}>
+          <button type="button" className={btn} aria-label={`${gallery ? 'Quitar de la galería' : 'Quitar del proyecto'}: ${photo.name}`} onClick={onRemove}>
             {gallery ? 'Quitar de la galería' : 'Quitar del proyecto'}
           </button>
           {!gallery && (
-            <button type="button" className={btn} onClick={onDelete}>
+            <button type="button" className={btn} aria-label={`Borrar foto: ${photo.name}`} onClick={onDelete}>
               Borrar foto
             </button>
           )}
@@ -181,12 +181,24 @@ export function PhotoGrid({
   const [, start] = useTransition()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const pending = useRef(false)
+  const root = useRef<HTMLDivElement>(null)
+  const focusAt = useRef<number | null>(null)
   const photosRef = useRef(photos)
   const live = useRef({ projectId, onReorder })
   useEffect(() => {
     photosRef.current = photos
     live.current = { projectId, onReorder }
   })
+
+  // Tras quitar o borrar una foto el foco pasa a la fila siguiente (o la anterior, o al mensaje si no queda ninguna).
+  useEffect(() => {
+    const at = focusAt.current
+    if (at === null) return
+    focusAt.current = null
+    const rows = root.current?.querySelectorAll<HTMLElement>('[data-photo-row]')
+    const row = rows?.[Math.min(at, (rows?.length ?? 1) - 1)]
+    ;(row?.querySelector<HTMLElement>('button, input') ?? root.current)?.focus()
+  }, [photos])
 
   // Tras router.refresh() llegan datos del servidor: se conserva el orden local y las fotos nuevas van al final.
   if (initial !== seen) {
@@ -252,6 +264,7 @@ export function PhotoGrid({
       const r = await onRemove(projectId, p.photoId)
       fail(r)
       if (r.ok) {
+        focusAt.current = photos.findIndex((x) => x.photoId === p.photoId)
         setPhotos((list) => list.filter((x) => x.photoId !== p.photoId))
         setStatus(willDelete ? 'Foto borrada' : gallery ? 'Foto quitada de la galería' : 'Foto quitada del proyecto')
       }
@@ -269,6 +282,7 @@ export function PhotoGrid({
       const r = await onDelete(projectId, p.photoId)
       fail(r)
       if (r.ok) {
+        focusAt.current = photos.findIndex((x) => x.photoId === p.photoId)
         setPhotos((list) => list.filter((x) => x.photoId !== p.photoId))
         setStatus(
           'deleted' in r && !r.deleted
@@ -279,10 +293,15 @@ export function PhotoGrid({
     })
   }
 
-  if (photos.length === 0) return <p className="font-mono text-sm text-muted">{gallery ? 'Esta galería todavía no tiene fotos.' : 'Este proyecto todavía no tiene fotos.'}</p>
+  if (photos.length === 0)
+    return (
+      <div ref={root} tabIndex={-1} className="outline-none">
+        <p className="font-mono text-sm text-muted">{gallery ? 'Esta galería todavía no tiene fotos.' : 'Este proyecto todavía no tiene fotos.'}</p>
+      </div>
+    )
   const missing = photos.filter((p) => !p.alt.es.trim()).length
   return (
-    <div className="grid gap-4">
+    <div ref={root} tabIndex={-1} className="grid gap-4 outline-none">
       {!gallery && missing > 0 && (
         <p className="font-mono text-sm text-muted">
           {missing === 1 ? '1 foto sin texto alternativo' : `${missing} fotos sin texto alternativo`}: hace falta en todas para publicar el proyecto.

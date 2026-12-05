@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { ModalDialog } from '@/components/ui/ModalDialog'
 import { CATEGORIES, CATEGORY_LABEL, type Category } from '@/content/model'
 import type { GalleryPhoto } from '@/server/admin/galleries'
 import { PhotoGrid } from './PhotoGrid'
@@ -123,8 +124,8 @@ export function GalleryPhotos({ galleryId, photos, projects, onReorder, onRemove
         onToggleSelect={toggle}
       />
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="to-portfolio-title" className="grid max-h-full w-full max-w-lg gap-4 overflow-auto border border-line bg-bg p-6">
+        <ModalDialog labelledBy="to-portfolio-title" onClose={close} escape={!running} className="max-w-lg">
+          <div className="grid gap-4">
             <h2 id="to-portfolio-title" className="text-xl font-semibold tracking-tight">
               Pasar al portafolio
             </h2>
@@ -191,7 +192,7 @@ export function GalleryPhotos({ galleryId, photos, projects, onReorder, onRemove
                 <p role="status" className="font-mono text-sm">
                   Copiando {run.done} de {run.of}…
                 </p>
-                <progress className="w-full" max={run.of} value={run.done} aria-label="Progreso de la copia" />
+                <progress className="w-full" max={run.of} value={run.done} aria-label="Progreso de la copia" aria-valuetext={`${run.done} de ${run.of} fotos`} />
                 <button type="button" className={btn} onClick={() => (cancelled.current = true)}>
                   Cancelar
                 </button>
@@ -224,7 +225,7 @@ export function GalleryPhotos({ galleryId, photos, projects, onReorder, onRemove
               </>
             )}
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   )

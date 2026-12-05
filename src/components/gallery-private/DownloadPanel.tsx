@@ -26,6 +26,7 @@ const TEXT = {
     working: 'Preparando…',
     cancel: 'Cancelar',
     progress: (file: number, total: number, mb: string) => `Archivo ${file} de ${total} · ${mb} MB`,
+    progressFile: (file: number, total: number) => `Archivo ${file} de ${total}`,
     progressLabel: 'Progreso de la descarga',
     warnBlob: `Tu navegador no permite descargas en streaming: el ZIP se arma en memoria y solo funciona por debajo de ${BLOB_LIMIT_BYTES / 1024 / 1024} MB.`,
     tooLarge: 'El ZIP supera el límite de este navegador. Descarga menos fotos a la vez o usa otro navegador.',
@@ -49,6 +50,7 @@ const TEXT = {
     working: 'Preparing…',
     cancel: 'Cancel',
     progress: (file: number, total: number, mb: string) => `File ${file} of ${total} · ${mb} MB`,
+    progressFile: (file: number, total: number) => `File ${file} of ${total}`,
     progressLabel: 'Download progress',
     warnBlob: `Your browser can't stream downloads: the ZIP is built in memory and only works below ${BLOB_LIMIT_BYTES / 1024 / 1024} MB.`,
     tooLarge: "The ZIP exceeds this browser's limit. Download fewer photos at a time or use another browser.",
@@ -201,12 +203,17 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
             aria-valuemin={0}
             aria-valuemax={progress.total}
             aria-valuenow={Math.max(progress.file - 1, 0)}
+            aria-valuetext={tx.progress(progress.file, progress.total, mb)}
             className="h-1 w-full max-w-sm bg-text/20"
           >
             <div className="h-full bg-accent transition-[width]" style={{ width: `${(Math.max(progress.file - 1, 0) / progress.total) * 100}%` }} />
           </div>
-          <p className="font-mono text-xs text-muted" aria-live="polite">
+          {/* Los MB cambian sin parar: se ven, pero solo se anuncia el cambio de archivo. */}
+          <p aria-hidden className="font-mono text-xs text-muted">
             {tx.progress(progress.file, progress.total, mb)}
+          </p>
+          <p role="status" className="sr-only">
+            {tx.progressFile(progress.file, progress.total)}
           </p>
         </div>
       )}

@@ -69,7 +69,7 @@ it('ProjectList: guarda el orden y avisa; borrar pide confirmación', async () =
   await act(async () => { await vi.advanceTimersByTimeAsync(50) })
   expect(onReorder).toHaveBeenCalledWith(['b', 'a'])
   expect(screen.getByText('Orden guardado')).toHaveAttribute('role', 'status')
-  await user.click(screen.getAllByRole('button', { name: 'Borrar' })[0])
+  await user.click(screen.getAllByRole('button', { name: /^Borrar/ })[0])
   expect(confirmFn).toHaveBeenCalled()
   expect(onDelete).not.toHaveBeenCalled()
   vi.useRealTimers()

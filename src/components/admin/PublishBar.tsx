@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { discardDrafts, publishDrafts, type DraftActionResult } from '@/app/admin/(panel)/publicar/actions'
 
 const COPY = {
@@ -36,6 +36,7 @@ type Props = {
 export function PublishBar({ pending, onPublish = publishDrafts, onDiscard = discardDrafts, confirmFn = (m) => window.confirm(m) }: Props) {
   const [message, setMessage] = useState('')
   const [busy, start] = useTransition()
+  const statusRef = useRef<HTMLParagraphElement>(null)
 
   function run(action: () => Promise<DraftActionResult>, done: string) {
     setMessage('')
@@ -46,12 +47,14 @@ export function PublishBar({ pending, onPublish = publishDrafts, onDiscard = dis
       } catch {
         setMessage(COPY.errors.failed)
       }
+      // La barra desaparece al publicar o descartar: el foco pasa a la región de estado, que sigue montada.
+      statusRef.current?.focus()
     })
   }
 
   return (
     <>
-      <p role="status" className="min-h-5 font-mono text-sm">
+      <p ref={statusRef} role="status" tabIndex={-1} className="min-h-5 font-mono text-sm outline-none">
         {message}
       </p>
       {pending && (

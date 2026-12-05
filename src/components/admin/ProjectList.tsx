@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { CATEGORY_LABEL } from '@/content/model'
 import type { AdminProject } from '@/server/admin/projects'
@@ -35,6 +35,17 @@ export function ProjectList({
   const [error, setError] = useState('')
   const [, start] = useTransition()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const root = useRef<HTMLDivElement>(null)
+  const focusAt = useRef<number | null>(null)
+
+  // Tras borrar una fila el foco pasa a la siguiente (o a la anterior, o al mensaje si no queda ninguna).
+  useEffect(() => {
+    const at = focusAt.current
+    if (at === null) return
+    focusAt.current = null
+    const rows = root.current?.querySelectorAll<HTMLElement>('[data-row-focus]')
+    ;(rows?.[Math.min(at, (rows?.length ?? 1) - 1)] ?? root.current)?.focus()
+  }, [projects])
 
   const fail = (r: SimpleResult) => setError(r.ok ? '' : (ERROR_COPY[r.error] ?? ERROR_COPY.failed))
 
@@ -72,13 +83,21 @@ export function ProjectList({
     start(async () => {
       const r = await onDelete(p.id)
       fail(r)
-      if (r.ok) setProjects((list) => list.filter((x) => x.id !== p.id))
+      if (r.ok) {
+        focusAt.current = projects.findIndex((x) => x.id === p.id)
+        setProjects((list) => list.filter((x) => x.id !== p.id))
+      }
     })
   }
 
-  if (projects.length === 0) return <p className="font-mono text-sm text-muted">Todavía no hay proyectos.</p>
+  if (projects.length === 0)
+    return (
+      <div ref={root} tabIndex={-1} className="outline-none">
+        <p className="font-mono text-sm text-muted">Todavía no hay proyectos.</p>
+      </div>
+    )
   return (
-    <div className="grid gap-4">
+    <div ref={root} tabIndex={-1} className="grid gap-4 outline-none">
       {error && (
         <p role="alert" className="font-mono text-sm text-accent">
           {error}
@@ -97,7 +116,7 @@ export function ProjectList({
         renderItem={(p) => (
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
-              <Link href={`/admin/proyectos/${p.id}`} className="text-lg font-semibold tracking-tight hover:text-accent">
+              <Link href={`/admin/proyectos/${p.id}`} data-row-focus className="text-lg font-semibold tracking-tight hover:text-accent">
                 {p.title.es}
               </Link>
               <p className="font-mono text-xs text-muted">
@@ -105,13 +124,13 @@ export function ProjectList({
                 {p.featured ? ' · Destacado' : ''}
               </p>
             </div>
-            <button type="button" className={small} aria-pressed={p.published} onClick={() => publish(p)}>
+            <button type="button" className={small} aria-label={`${p.published ? 'Despublicar' : 'Publicar'} ${p.title.es}`} onClick={() => publish(p)}>
               {p.published ? 'Despublicar' : 'Publicar'}
             </button>
-            <button type="button" className={small} aria-pressed={p.featured} onClick={() => feature(p)}>
+            <button type="button" className={small} aria-label={`${p.featured ? 'Quitar destacado' : 'Destacar'} ${p.title.es}`} onClick={() => feature(p)}>
               {p.featured ? 'Quitar destacado' : 'Destacar'}
             </button>
-            <button type="button" className={small} onClick={() => remove(p)}>
+            <button type="button" className={small} aria-label={`Borrar ${p.title.es}`} onClick={() => remove(p)}>
               Borrar
             </button>
           </div>

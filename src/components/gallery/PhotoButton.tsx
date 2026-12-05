@@ -32,7 +32,8 @@ export function PhotoButton({ photo, locale, sizes, onOpen, className = '', pict
       type="button"
       data-flip-id={photo.id}
       data-cursor="view"
-      aria-label={`${selecting ? (marked ? UI[locale].deselect : UI[locale].select) : UI[locale].enlarge}: ${label}`}
+      // Con la selección activa la etiqueta es fija: el estado lo anuncia solo aria-pressed (si cambiara también, se oiría dos veces).
+      aria-label={`${selecting ? UI[locale].select : UI[locale].enlarge}: ${label}`}
       aria-pressed={selecting ? marked : undefined}
       onClick={onOpen}
       className={`group relative block overflow-hidden text-left ${className}`}

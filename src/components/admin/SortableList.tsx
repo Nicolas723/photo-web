@@ -8,7 +8,9 @@ import {
   closestCenter,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
+  type ScreenReaderInstructions,
 } from '@dnd-kit/core'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -71,6 +73,11 @@ function Item({ id, index, total, label, onMove, children }: ItemProps) {
   )
 }
 
+const INSTRUCTIONS: ScreenReaderInstructions = {
+  draggable:
+    'Para reordenar, pulsa la barra espaciadora o Intro. Mueve con las flechas arriba y abajo, suelta con espacio o Intro, cancela con Escape. También puedes usar los botones Subir y Bajar.',
+}
+
 type Props<T> = {
   items: T[]
   getId: (item: T) => string
@@ -101,12 +108,27 @@ export function SortableList<T>({ items, getId, renderItem, onReorder, label, ge
       .forEach((b) => b.dataset.id === target.id && b.focus())
   }, [items])
 
+  const nameOf = (id: string | number) => {
+    const i = ids.indexOf(String(id))
+    return getLabel && i >= 0 ? getLabel(items[i]) : `elemento ${i + 1}`
+  }
+  // Con teclado o ratón, dnd-kit anuncia el arrastre con su propia región (en español, abajo). La nuestra
+  // solo anuncia los botones Subir/Bajar, así no se oye dos veces.
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `${nameOf(active.id)} recogido, posición ${ids.indexOf(String(active.id)) + 1} de ${ids.length}.`,
+    onDragOver: ({ active, over }) =>
+      over ? `${nameOf(active.id)} sobre la posición ${ids.indexOf(String(over.id)) + 1} de ${ids.length}.` : `${nameOf(active.id)} fuera de la lista.`,
+    onDragEnd: ({ active, over }) =>
+      over ? `${nameOf(active.id)} soltado en la posición ${ids.indexOf(String(over.id)) + 1} de ${ids.length}.` : `${nameOf(active.id)} soltado sin moverse.`,
+    onDragCancel: ({ active }) => `Arrastre cancelado: ${nameOf(active.id)} vuelve a su sitio.`,
+  }
+
   function move(from: number, to: number, kind?: 'up' | 'down') {
     if (from === to || to < 0 || to >= ids.length) return
     if (kind) refocus.current = { id: ids[from], kind }
     onReorder(arrayMove(ids, from, to))
-    const name = getLabel ? getLabel(items[from]) : `elemento ${from + 1}`
-    setAnnouncement(`${name}: movido a la posición ${to + 1} de ${ids.length}`)
+    // Solo los botones anuncian aquí: el arrastre ya lo anuncia dnd-kit.
+    if (kind) setAnnouncement(`${nameOf(ids[from])}: movido a la posición ${to + 1} de ${ids.length}`)
   }
   function onDragEnd({ active, over }: DragEndEvent) {
     if (over) move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
@@ -114,7 +136,7 @@ export function SortableList<T>({ items, getId, renderItem, onReorder, label, ge
 
   return (
     <div ref={root}>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           <ul aria-label={label} className="grid gap-2">
             {items.map((item, i) => (
@@ -132,7 +154,7 @@ export function SortableList<T>({ items, getId, renderItem, onReorder, label, ge
           </ul>
         </SortableContext>
       </DndContext>
-      <div aria-live="polite" className="sr-only">
+      <div role="status" className="sr-only">
         {announcement}
       </div>
     </div>

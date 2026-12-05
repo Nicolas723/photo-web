@@ -253,6 +253,7 @@ export function ProjectFormView({ project, state, pending, action }: ViewProps) 
             name="defaultView"
             defaultValue={val('defaultView', project?.gallery.defaultView ?? 'grid')}
             aria-invalid={viewErr ? true : undefined}
+            aria-describedby={viewErr ? 'pf-views-err' : undefined}
             className={field}
           >
             {VIEW_IDS.map((v) => (

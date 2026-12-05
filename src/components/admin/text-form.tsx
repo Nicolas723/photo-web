@@ -86,8 +86,8 @@ export function LtInput({ label, value, onChange, multiline, error }: { label: s
         <label htmlFor={`${id}-es`} className={labelCls}>
           {label} (es)
         </label>
-        <Tag {...extra} id={`${id}-es`} value={value.es} onChange={(e) => onChange({ ...value, es: e.target.value })} aria-invalid={error ? true : undefined} className={field} />
-        {error && <p className="font-mono text-sm text-accent">{error}</p>}
+        <Tag {...extra} id={`${id}-es`} value={value.es} onChange={(e) => onChange({ ...value, es: e.target.value })} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} className={field} />
+        {error && <p id={`${id}-err`} className="font-mono text-sm text-accent">{error}</p>}
       </div>
       <div className="grid gap-1">
         <div className="flex items-center justify-between gap-2">
@@ -123,10 +123,11 @@ type ListProps<T> = {
 
 /** Lista repetible y reordenable; se serializa en un campo oculto. */
 export function ListEditor<T>({ legend, name, items, setItems, blank, addLabel, itemName, max, error, render }: ListProps<T>) {
+  const errId = `${useId()}-err`
   const json = JSON.stringify(items.map((item) => ({ ...item, id: undefined })))
   const update = (id: string, patch: Partial<T>) => setItems(items.map((x) => (x.id === id ? { ...x, ...patch } : x)))
   return (
-    <fieldset className="grid gap-4 border border-line p-4">
+    <fieldset className="grid gap-4 border border-line p-4" aria-describedby={error ? `${errId}` : undefined}>
       <legend className={`${labelCls} px-2`}>{legend}</legend>
       <input type="hidden" name={name} value={json} />
       {items.length > 0 && (
@@ -146,7 +147,7 @@ export function ListEditor<T>({ legend, name, items, setItems, blank, addLabel, 
           )}
         />
       )}
-      {error && <p className="font-mono text-sm text-accent">{error}</p>}
+      {error && <p id={errId} className="font-mono text-sm text-accent">{error}</p>}
       <button
         type="button"
         className={`${smallBtn} w-fit`}

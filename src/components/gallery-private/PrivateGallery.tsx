@@ -28,8 +28,8 @@ type Props = {
 }
 
 const TEXT = {
-  es: { select: 'Seleccionar fotos', done: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas' },
-  en: { select: 'Select photos', done: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites' },
+  es: { select: 'Seleccionar fotos', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas', noFavs: 'Todavía no has marcado ninguna favorita. Marca el corazón de una foto para verla aquí.' },
+  en: { select: 'Select photos', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites', noFavs: 'You have not marked any favorites yet. Tap the heart on a photo to see it here.' },
 } as const
 
 /** Galería del cliente: reutiliza la `Gallery` pública con fuentes WebP firmadas y descargas. */
@@ -127,12 +127,18 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
               onClick={() => setSelecting((v) => !v)}
               className="inline-flex min-h-11 items-center border border-text/40 px-4 font-mono text-xs uppercase tracking-widest transition-colors aria-pressed:bg-text aria-pressed:text-bg"
             >
-              {selecting ? tx.done : tx.select}
+              {/* Texto fijo: el estado lo anuncia aria-pressed (si el texto cambiara también, se oiría dos veces). */}
+              {tx.select}
             </button>
           </div>
           <DownloadPanel {...common} selectedIds={[...selected]} />
         </section>
       )}
+      {onlyFavs && shown.length === 0 ? (
+        <p role="status" className="font-mono text-sm text-muted">
+          {tx.noFavs}
+        </p>
+      ) : (
       <Gallery
         photos={shown}
         settings={{ defaultView, enabledViews, slideshow: true, gridColumns: 3 }}
@@ -145,6 +151,7 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
           </div>
         )}
       />
+      )}
       <NamePrompt open={pending !== null} locale={locale} onSubmit={onIdentify} onClose={() => setPending(null)} />
     </main>
   )

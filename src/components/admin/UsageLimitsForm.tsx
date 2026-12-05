@@ -20,7 +20,7 @@ export function UsageLimitsFormView({ state, pending, action, storageGb, writeOp
       <h2 className="text-xl font-semibold tracking-tight">Límites</h2>
       <p className="text-sm text-muted">Cámbialos solo si pasas a un plan pago.</p>
       {state && !state.ok && (
-        <p role="alert" className="font-mono text-sm text-accent">
+        <p id="limits-error" role="alert" className="font-mono text-sm text-accent">
           {state.error}
         </p>
       )}
@@ -34,13 +34,13 @@ export function UsageLimitsFormView({ state, pending, action, storageGb, writeOp
           <label htmlFor="limit-storage" className={label}>
             Almacenamiento (GB)
           </label>
-          <input id="limit-storage" name="storageGb" inputMode="decimal" defaultValue={storageGb} required className={field} />
+          <input id="limit-storage" name="storageGb" inputMode="decimal" defaultValue={storageGb} required aria-invalid={state && !state.ok ? true : undefined} aria-describedby={state && !state.ok ? 'limits-error' : undefined} className={field} />
         </div>
         <div className="grid gap-1">
           <label htmlFor="limit-ops" className={label}>
             Escrituras al mes
           </label>
-          <input id="limit-ops" name="writeOps" inputMode="numeric" defaultValue={writeOps} required className={field} />
+          <input id="limit-ops" name="writeOps" inputMode="numeric" defaultValue={writeOps} required aria-invalid={state && !state.ok ? true : undefined} aria-describedby={state && !state.ok ? 'limits-error' : undefined} className={field} />
         </div>
       </div>
       <button
