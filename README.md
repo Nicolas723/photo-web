@@ -4,7 +4,7 @@ Portafolio público y galerías privadas para un fotógrafo de eventos, arquitec
 Diseño: [`docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md`](docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md) ·
 Hoja de ruta: [`docs/superpowers/plans/2026-12-04-hoja-de-ruta.md`](docs/superpowers/plans/2026-12-04-hoja-de-ruta.md)
 
-> Estado: **Fase 2 (sitio público)**. Inicio, Trabajo, Proyecto, Sobre mí y Contacto funcionan con contenido de muestra; aún no hay base de datos, panel ni galerías privadas.
+> Estado: **Fase 3 (backend)**. El sitio público lee su contenido de Supabase y las fotos de Cloudflare R2; hay login de administrador en `/admin/login`. Sin variables de entorno el sitio sigue funcionando con el contenido de muestra. Aún no hay panel de edición (Fase 4) ni galerías privadas.
 
 ## Requisitos
 
@@ -33,10 +33,71 @@ El repositorio incluye `.npmrc` con `legacy-peer-deps=true` porque `eslint-confi
 | `npm test` | Pruebas unitarias (Vitest) |
 | `npm run samples` | Descarga fotos de muestra y genera sus derivados AVIF/WebP + blur |
 | `npm run test:e2e` | Pruebas en navegador (Playwright; construye y levanta el sitio en el puerto 3100) |
+| `npm run test:integration` | Pruebas de integración contra Supabase y R2 reales (requieren `.env.local`) |
+| `npm run db:push` | Aplica las migraciones de `supabase/migrations` a la base de datos |
+| `npm run r2:setup` | Configura el CORS del bucket privado de R2 |
+| `npm run admin:create -- <correo>` | Da permisos de administrador a un usuario ya creado en Supabase |
+| `npm run seed:import` | Importa el contenido de muestra a Supabase y R2 (ver advertencia abajo) |
 
 ## Variables de entorno
 
-Ninguna en esta fase. Supabase, Cloudflare R2 y el resto llegan en la Fase 3.
+Copia `.env.example` a `.env.local` (no se sube a git) y rellena cada valor. Sin estas variables el sitio usa el contenido de muestra de `src/content/`.
+
+| Variable | Qué es | Dónde obtenerla |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Dirección del proyecto Supabase | Supabase → Project Settings → API Keys (Project URL) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave publicable (segura en el navegador) | Supabase → Project Settings → API Keys |
+| `SUPABASE_SECRET_KEY` | Clave secreta, solo servidor | Supabase → Project Settings → API Keys |
+| `SUPABASE_DB_URL` | Conexión directa a la base, para migraciones | Supabase → Connect → Session pooler → URI |
+| `R2_ACCOUNT_ID` | Identificador de la cuenta de Cloudflare | Cloudflare → R2 → Overview |
+| `R2_ACCESS_KEY_ID` | Usuario del token de R2 | Al crear el Account API token |
+| `R2_SECRET_ACCESS_KEY` | Contraseña del token de R2 (se muestra una sola vez) | Al crear el Account API token |
+| `R2_PUBLIC_BUCKET` | Nombre del bucket público | `corte-media-public` |
+| `R2_PRIVATE_BUCKET` | Nombre del bucket privado | `corte-media-private` |
+| `NEXT_PUBLIC_MEDIA_BASE_URL` | URL pública de las fotos | Cloudflare → bucket público → Settings → Public Development URL (`https://pub-….r2.dev`) |
+
+Las claves secretas nunca se suben al repositorio. En producción se cargan en Vercel → Settings → Environment Variables.
+
+## Base de datos
+
+El esquema (tablas, permisos RLS y límites de uso) vive en `supabase/migrations/`. Para aplicarlo:
+
+```bash
+npm run db:push
+```
+
+## Primer arranque con backend
+
+Hazlo en este orden:
+
+1. **`.env.local`**: rellena las 10 variables (tabla anterior).
+2. **`npm run db:push`**: crea las tablas.
+3. **`npm run r2:setup`**: configura el CORS del bucket privado. Necesita un token de R2 con permiso para configurar buckets; un Account API token normal de lectura/escritura de objetos responde `AccessDenied`. En ese caso aplícalo a mano en Cloudflare → R2 → bucket privado → Settings → CORS Policy con este JSON:
+
+   ```json
+   [{"AllowedOrigins":["http://localhost:3000","http://localhost:3100"],"AllowedMethods":["GET","PUT"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":3600}]
+   ```
+
+   Al publicar el sitio, añade ahí también el origen de producción (por ejemplo `https://tu-dominio.com`).
+4. **Crear el usuario** en Supabase → Authentication → Users → Add user, y luego **`npm run admin:create -- <correo>`**.
+5. **`npm run seed:import`**: sube los 6 proyectos de muestra (39 fotos) a Supabase y R2.
+
+> **Advertencia: `seed:import` pisa las ediciones.** Importa los proyectos por `slug` (si existen los sobrescribe) y reemplaza por completo los ajustes del sitio (`site_settings`). Ejecútalo solo en el primer arranque; si lo repites después de que el fotógrafo haya editado contenido, esos cambios se pierden.
+
+Inicia sesión en `http://localhost:3000/admin/login`.
+
+## Límites de uso de R2
+
+El plan gratuito de R2 tiene topes y el servidor **rechaza las subidas** que los superarían:
+
+- Almacenamiento: **9 GB** (el plan gratis da 10 GB; queda margen).
+- Escrituras: **900 000 operaciones al mes** (el plan gratis da 1 millón).
+
+Los valores están en la tabla `site_settings` (`storage_limit_bytes` y `write_ops_limit`) y se pueden cambiar ahí. El medidor visual llega en la Fase 4. Las lecturas públicas (ver fotos) no se cuentan; el límite de 10 millones de lecturas al mes se vigila en el panel de Cloudflare.
+
+## Supabase gratuito se pausa
+
+Supabase Free pausa los proyectos tras cerca de una semana sin actividad. Con el backend configurado y el proyecto en pausa, **las peticiones de contenido fallan** (el sitio no recurre a la muestra: esa solo se usa cuando faltan las variables de entorno). Para reactivarlo: supabase.com → tu proyecto → Restore project. Más detalle en [`docs/entrega/accesos.md`](docs/entrega/accesos.md).
 
 ## Cómo editar el tema
 
@@ -56,7 +117,7 @@ Español en `/`, inglés en `/en/...`. Si un texto no tiene versión en inglés,
 
 ## Contenido de muestra
 
-Mientras no exista la base de datos (Fase 3), todo el contenido sale de `src/content/`:
+Sin variables de entorno (o como semilla para `npm run seed:import`), el contenido sale de `src/content/`:
 
 - `seed-projects.ts`: los 6 proyectos (categoría, escena, textos es/en, ficha técnica, vista de galería por defecto y vistas habilitadas).
 - `seed-pages.ts`: secciones del inicio (en orden), Sobre mí y Contacto.
