@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import '../globals.css'
+import { SiteFooter } from '@/components/layout/SiteFooter'
+import { SiteHeader } from '@/components/layout/SiteHeader'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
 import { getContentSource } from '@/content/source'
 import { LOCALES, isLocale } from '@/i18n/config'
@@ -18,15 +20,18 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LangLayout({ children, params }: LayoutProps<'/[lang]'>) {
   const { lang } = await params
   if (!isLocale(lang)) notFound()
-  const theme = await getContentSource().getTheme()
+  const source = getContentSource()
+  const [theme, settings] = await Promise.all([source.getTheme(), source.getSettings()])
 
   return (
     <html lang={lang} className={fontVariableClasses}>
       <head>
         <ThemeStyle tokens={theme} />
       </head>
-      <body data-scene="grafito" className="min-h-dvh">
+      <body data-scene="grafito" className="relative min-h-dvh">
+        <SiteHeader settings={settings} locale={lang} />
         {children}
+        <SiteFooter settings={settings} locale={lang} />
       </body>
     </html>
   )

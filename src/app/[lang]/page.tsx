@@ -3,10 +3,10 @@ import { Scene } from '@/components/theme/Scene'
 export default function Home() {
   return (
     <main>
-      <Scene name="grafito" className="py-24">
+      <Scene name="grafito" className="pb-24 pt-40">
         <div className="container-site">
           <p className="font-mono text-xs tracking-widest text-muted">EVT / 2026 / SANTIAGO / 48 FOTOS</p>
-          <h1 className="display mt-4 text-[clamp(3rem,12vw,9rem)]">La noche de M&amp;J</h1>
+          <h1 tabIndex={-1} className="display outline-none mt-4 text-[clamp(3rem,12vw,9rem)]">La noche de M&amp;J</h1>
           <p className="mt-6 max-w-prose text-muted">Escena Grafito — eventos e inspiración.</p>
         </div>
       </Scene>
