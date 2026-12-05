@@ -31,25 +31,33 @@ describe.each(['es', 'en'])('páginas de error (%s)', (lang) => {
   beforeEach(() => {
     document.documentElement.lang = lang
   })
-  it.each(pages)('%s: no muestra error.message, reintenta con reset y registra solo el digest', (_n, Page) => {
-    const reset = vi.fn()
-    const { container } = render(<Page error={makeError()} reset={reset} />)
+  it.each(pages)('%s: no muestra error.message, reintenta con retry y registra solo el digest', (_n, Page) => {
+    const retry = vi.fn()
+    const { container } = render(<Page error={makeError()} retry={retry} />)
     expect(container.textContent).not.toContain(SECRET)
     fireEvent.click(screen.getByRole('button', { name: /reintentar|try again/i }))
-    expect(reset).toHaveBeenCalledTimes(1)
+    expect(retry).toHaveBeenCalledTimes(1)
     expect(logged).toContainEqual(['dig123'])
     expect(JSON.stringify(logged)).not.toContain(SECRET)
+  })
+})
+
+describe('digest no seguro', () => {
+  it.each(pages)('%s: un valor lanzado que no es Error no rompe el límite', (_n, Page) => {
+    expect(() => render(<Page error={'texto' as never} retry={() => {}} />)).not.toThrow()
+    cleanup()
+    expect(() => render(<Page error={null as never} retry={() => {}} />)).not.toThrow()
   })
 })
 
 describe('idioma', () => {
   it('el sitio y la galería siguen el idioma del documento', () => {
     document.documentElement.lang = 'en'
-    render(<SiteError error={makeError()} reset={() => {}} />)
+    render(<SiteError error={makeError()} retry={() => {}} />)
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
     cleanup()
     document.documentElement.lang = 'es'
-    render(<GalleryError error={makeError()} reset={() => {}} />)
+    render(<GalleryError error={makeError()} retry={() => {}} />)
     expect(screen.getByRole('button', { name: /reintentar/i })).toBeInTheDocument()
   })
   it('404 de galería en es y en, sin enlaces ni datos', () => {

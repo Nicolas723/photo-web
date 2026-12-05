@@ -28,8 +28,8 @@ type Props = {
 }
 
 const TEXT = {
-  es: { select: 'Seleccionar fotos', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas', noFavs: 'Todavía no has marcado ninguna favorita. Marca el corazón de una foto para verla aquí.' },
-  en: { select: 'Select photos', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites', noFavs: 'You have not marked any favorites yet. Tap the heart on a photo to see it here.' },
+  es: { select: 'Seleccionar fotos', selectDone: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas', noFavs: 'Todavía no has marcado ninguna favorita. Marca el corazón de una foto para verla aquí.' },
+  en: { select: 'Select photos', selectDone: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites', noFavs: 'You have not marked any favorites yet. Tap the heart on a photo to see it here.' },
 } as const
 
 /** Galería del cliente: reutiliza la `Gallery` pública con fuentes WebP firmadas y descargas. */
@@ -123,12 +123,12 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
           <div>
             <button
               type="button"
-              aria-pressed={selecting}
+              data-active={selecting || undefined}
               onClick={() => setSelecting((v) => !v)}
-              className="inline-flex min-h-11 items-center border border-text/40 px-4 font-mono text-xs uppercase tracking-widest transition-colors aria-pressed:bg-text aria-pressed:text-bg"
+              className="inline-flex min-h-11 items-center border border-text/40 px-4 font-mono text-xs uppercase tracking-widest transition-colors data-active:bg-text data-active:text-bg"
             >
-              {/* Texto fijo: el estado lo anuncia aria-pressed (si el texto cambiara también, se oiría dos veces). */}
-              {tx.select}
+              {/* El texto cambia y no se usa aria-pressed: así el estado no se anuncia dos veces. */}
+              {selecting ? tx.selectDone : tx.select}
             </button>
           </div>
           <DownloadPanel {...common} selectedIds={[...selected]} />

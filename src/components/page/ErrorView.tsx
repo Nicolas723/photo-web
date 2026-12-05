@@ -29,11 +29,11 @@ function useDocLang(): Lang {
 }
 
 /** Nunca muestra `error.message`: en producción viene redactado y en desarrollo podría filtrar datos. */
-export function ErrorView({ error, reset, scope }: { error: Error & { digest?: string }; reset: () => void; scope: ErrorScope }) {
+export function ErrorView({ error, retry, scope }: { error: Error & { digest?: string }; retry: () => void; scope: ErrorScope }) {
   const lang = useDocLang()
   const c = COPY[scope][scope === 'admin' ? 'es' : lang]
   useEffect(() => {
-    console.error(error.digest)
+    console.error(typeof (error as { digest?: unknown } | null)?.digest === 'string' ? error.digest : undefined)
   }, [error])
   return (
     <main data-scene="grafito" role="alert" className="flex min-h-dvh items-end pb-20 pt-40">
@@ -43,7 +43,7 @@ export function ErrorView({ error, reset, scope }: { error: Error & { digest?: s
           {c.title}
         </h1>
         <p className="mt-6 max-w-prose text-muted">{c.text}</p>
-        <button type="button" onClick={() => reset()} className="mt-8 inline-flex min-h-11 items-center font-mono text-sm text-accent">
+        <button type="button" onClick={() => retry()} className="mt-8 inline-flex min-h-11 items-center font-mono text-sm text-accent">
           {c.retry} <span aria-hidden>→</span>
         </button>
       </div>

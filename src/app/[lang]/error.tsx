@@ -2,6 +2,6 @@
 
 import { ErrorView } from '@/components/page/ErrorView'
 
-export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  return <ErrorView error={error} reset={reset} scope="site" />
+export default function Error({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  return <ErrorView error={error} retry={retry} scope="site" />
 }

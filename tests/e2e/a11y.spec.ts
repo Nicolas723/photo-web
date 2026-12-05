@@ -239,7 +239,7 @@ test.describe('a11y: panel y galerías', () => {
       await client.getByRole('button', { name: 'Seleccionar fotos' }).click()
       await photos.first().click()
       await audit(client, 'galería en selección')
-      await client.getByRole('button', { name: 'Seleccionar fotos' }).click()
+      await client.getByRole('button', { name: 'Terminar selección' }).click()
 
       // Filtro de favoritas sin ninguna marcada: mensaje en vez de una galería vacía.
       await client.getByRole('button', { name: 'Mis favoritas (0)' }).click()

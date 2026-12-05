@@ -21,7 +21,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · Supabase (Po
 
 ```bash
 npm install
-npm run samples                   # descarga y procesa 40 fotos de muestra (public/samples, fuera de git)
+npm run samples                   # descarga y procesa 40 fotos de muestra (public/samples, fuera de git; la semilla usa 39)
 npx playwright install chromium   # solo para las pruebas end-to-end
 npm run dev                       # http://localhost:3000
 ```
@@ -170,7 +170,7 @@ Todo esto también se edita en el panel (sección Tema) con vista previa en vivo
 
 ## Idiomas
 
-Español en `/`, inglés en `/en/...`. Los textos en inglés se escriben a mano en el panel; si uno no tiene versión en inglés, se muestra en español. Los idiomas activos se configuran en `src/content/seed.ts` (`ENABLED_LOCALES`); si el inglés está apagado, `/en/...` redirige a la página en español.
+Español en `/`, inglés en `/en/...`. Los textos en inglés se escriben a mano en el panel; si uno no tiene versión en inglés, se muestra en español. Con el backend configurado, los idiomas activos se eligen en **Ajustes** del panel; `src/content/seed.ts` (`ENABLED_LOCALES`) solo se aplica en modo muestra. Si el inglés está desactivado, `/en/...` responde 404 (no redirige).
 
 ## Contenido de muestra
 
