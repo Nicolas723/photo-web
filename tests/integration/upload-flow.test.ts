@@ -1,8 +1,11 @@
 // @vitest-environment node
+import { HeadObjectCommand } from '@aws-sdk/client-s3'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DERIVATIVE_WIDTHS } from '@/lib/photo-src'
-import { deleteObjects, presignUpload } from '@/server/r2'
+import { getServerEnv } from '@/server/env'
+import { PUBLIC_CACHE_CONTROL } from '@/server/media/keys'
+import { deleteObjects, presignUpload, r2Client } from '@/server/r2'
 import { r2Storage } from '@/server/media/storage'
 import { createUpload, processUpload } from '@/server/media/upload'
 import { integrationEnv } from './helpers'
@@ -54,6 +57,10 @@ describe.skipIf(!env)('flujo de subida y procesamiento', () => {
     expect(data).toMatchObject({ status: 'ready', width: 1200, height: 800, error: null })
     expect(Number(data.stored_bytes)).toBeGreaterThan(0)
     expect(data.processed_at).toBeTruthy()
+    const head = await r2Client().send(
+      new HeadObjectCommand({ Bucket: getServerEnv()!.r2.publicBucket, Key: `p/${up.photoId}/960.webp` }),
+    )
+    expect(head.CacheControl).toBe(PUBLIC_CACHE_CONTROL)
   })
 
   it('original ausente → 422 y estado error', async () => {

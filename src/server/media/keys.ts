@@ -28,3 +28,6 @@ export function publicDerivativeKey(photoId: string, width: number, fmt: 'avif' 
 export function downloadKey(photoId: string, kind: 'full' | 'web'): string {
   return `d/${photoId}/${kind}.jpg`
 }
+
+/** Los derivados públicos nunca cambian para una misma clave (el photoId es nuevo en cada subida). */
+export const PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, immutable'

@@ -3,7 +3,7 @@ import exifr from 'exifr'
 import sharp, { type OutputInfo } from 'sharp'
 import type { Exif } from '@/content/model'
 import { availableWidths } from '@/lib/photo-src'
-import { downloadKey, publicDerivativeKey } from './keys'
+import { downloadKey, PUBLIC_CACHE_CONTROL, publicDerivativeKey } from './keys'
 import type { MediaStorage } from './storage'
 
 // Planes gratuitos: una foto por invocación, sin concurrencia ni caché de sharp.
@@ -11,6 +11,10 @@ sharp.concurrency(1)
 sharp.cache(false)
 
 const MAX_PIXELS = 100_000_000
+/** Formatos reales aceptados (los mismos tipos que permite la subida). */
+const SUPPORTED_FORMATS = new Set(['jpeg', 'png', 'tiff'])
+/** Las zonas transparentes de PNG/TIFF se aplanan sobre blanco en los JPG (si no, salen negras). */
+const JPEG_BACKGROUND = '#ffffff'
 
 export type ProcessResult = {
   width: number
@@ -24,9 +28,11 @@ export type ProcessResult = {
   storedBytes: number
 }
 
+export type MediaProcessingReason = 'missing' | 'unreadable' | 'too-large' | 'unsupported'
+
 export class MediaProcessingError extends Error {
-  reason: 'missing' | 'unreadable' | 'too-large'
-  constructor(reason: 'missing' | 'unreadable' | 'too-large', message: string) {
+  reason: MediaProcessingReason
+  constructor(reason: MediaProcessingReason, message: string) {
     super(message)
     this.name = 'MediaProcessingError'
     this.reason = reason
@@ -34,6 +40,7 @@ export class MediaProcessingError extends Error {
 }
 
 function decodeError(e: unknown): MediaProcessingError {
+  if (e instanceof MediaProcessingError) return e
   const msg = e instanceof Error ? e.message : ''
   if (/pixel limit/i.test(msg)) {
     return new MediaProcessingError('too-large', 'La imagen supera el límite de 100 megapíxeles.')
@@ -72,6 +79,10 @@ async function readExif(buf: Buffer): Promise<Exif | null> {
   }
 }
 
+/**
+ * Genera todos los derivados de una foto. `mime` es el tipo declarado al subir: solo informativo,
+ * las decisiones (formato admitido, full.jpg) se toman con el formato real que detecta sharp.
+ */
 export async function processPhoto(
   input: { photoId: string; originalKey: string; mime: string },
   storage: MediaStorage,
@@ -88,11 +99,20 @@ export async function processPhoto(
   const limit = { limitInputPixels: opts.limitInputPixels ?? MAX_PIXELS }
   let width: number
   let height: number
+  let format: string
   // Pasada intermedia: única decodificación del original para todos los derivados.
   let mid: { data: Buffer; info: OutputInfo } | null
   try {
     const meta = await sharp(original, limit).metadata()
     if (!meta.width || !meta.height) throw new Error('sin dimensiones')
+    // El tipo declarado no se puede firmar en la subida: se decide por el formato real del archivo.
+    format = meta.format ?? ''
+    if (!SUPPORTED_FORMATS.has(format)) {
+      throw new MediaProcessingError(
+        'unsupported',
+        'Formato no admitido: sube la foto en JPEG, PNG o TIFF.',
+      )
+    }
     // Orientaciones EXIF 5-8 giran la imagen 90°.
     const swap = (meta.orientation ?? 1) >= 5
     width = swap ? meta.height : meta.width
@@ -125,12 +145,12 @@ export async function processPhoto(
   for (const w of availableWidths({ width })) {
     const avifKey = publicDerivativeKey(input.photoId, w, 'avif')
     const avif = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).avif({ quality: 55 }).toBuffer())
-    await storage.put('public', avifKey, avif, 'image/avif')
+    await storage.put('public', avifKey, avif, 'image/avif', PUBLIC_CACHE_CONTROL)
     storedBytes += avif.length
     publicKeys.push(avifKey)
     const webpKey = publicDerivativeKey(input.photoId, w, 'webp')
     const webp = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer())
-    await storage.put('public', webpKey, webp, 'image/webp')
+    await storage.put('public', webpKey, webp, 'image/webp', PUBLIC_CACHE_CONTROL)
     storedBytes += webp.length
     publicKeys.push(webpKey)
   }
@@ -142,6 +162,7 @@ export async function processPhoto(
   const web = await encode(() =>
     fromMid()
       .resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: JPEG_BACKGROUND })
       .jpeg({ quality: 85 })
       .toBuffer(),
   )
@@ -150,11 +171,16 @@ export async function processPhoto(
   storedBytes += web.length
   mid = null // libera el intermedio antes de la pasada a resolución completa
 
-  const hasFullJpg = input.mime !== 'image/jpeg'
+  const hasFullJpg = format !== 'jpeg'
   if (hasFullJpg) {
     const fullKey = downloadKey(input.photoId, 'full')
     const full = await encode(() =>
-      sharp(original, limit).rotate().keepIccProfile().jpeg({ quality: 95 }).toBuffer(),
+      sharp(original, limit)
+        .rotate()
+        .flatten({ background: JPEG_BACKGROUND })
+        .keepIccProfile()
+        .jpeg({ quality: 95 })
+        .toBuffer(),
     )
     await storage.put('private', fullKey, full, 'image/jpeg')
     privateKeys.push(fullKey)

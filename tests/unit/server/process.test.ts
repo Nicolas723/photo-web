@@ -111,3 +111,58 @@ describe('processPhoto: buffer vacío', () => {
     await expect(run('z', 'image/jpeg', Buffer.alloc(0))).rejects.toMatchObject({ reason: 'unreadable' })
   })
 })
+
+describe('processPhoto: formato real, fondo blanco y Cache-Control', () => {
+  const IMMUTABLE = 'public, max-age=31536000, immutable'
+
+  it('original GIF → unsupported con mensaje legible', async () => {
+    const gif = await flat(400, 300).gif().toBuffer()
+    const err = await run('k', 'image/jpeg', gif).catch((e) => e)
+    expect(err).toBeInstanceOf(MediaProcessingError)
+    expect(err.reason).toBe('unsupported')
+    expect(err.message).toMatch(/JPEG, PNG o TIFF/)
+  })
+
+  it('WebP declarado como PNG → unsupported', async () => {
+    const webp = await flat(400, 300).webp().toBuffer()
+    await expect(run('l', 'image/png', webp)).rejects.toMatchObject({ reason: 'unsupported' })
+  })
+
+  it('PNG declarado como image/jpeg → igual genera full.jpg', async () => {
+    const s = memoryStorage()
+    const r = await run('m', 'image/jpeg', await flat(800, 600).png().toBuffer(), s)
+    expect(r.hasFullJpg).toBe(true)
+    expect(r.privateKeys).toContain('d/m/full.jpg')
+    expect(await s.get('private', 'd/m/full.jpg')).not.toBeNull()
+  })
+
+  it('JPEG declarado como image/png → sin full.jpg', async () => {
+    const r = await run('n', 'image/png', await flat(800, 600).jpeg().toBuffer())
+    expect(r.hasFullJpg).toBe(false)
+    expect(r.privateKeys).toEqual(['d/n/web.jpg'])
+  })
+
+  it('PNG transparente → las zonas transparentes salen blancas en web.jpg y full.jpg', async () => {
+    const png = await sharp({ create: { width: 600, height: 400, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .png()
+      .toBuffer()
+    const s = memoryStorage()
+    await run('o', 'image/png', png, s)
+    for (const key of ['d/o/web.jpg', 'd/o/full.jpg']) {
+      const { data } = await sharp((await s.get('private', key))!)
+        .extract({ left: 10, top: 10, width: 1, height: 1 })
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      expect([...data.subarray(0, 3)].every((v) => v >= 250)).toBe(true)
+    }
+  })
+
+  it('derivados públicos p/** con Cache-Control inmutable; privados d/** sin cabecera', async () => {
+    const s = memoryStorage()
+    const r = await run('q', 'image/png', await flat(1200, 800).png().toBuffer(), s)
+    expect(r.publicKeys.length).toBeGreaterThan(0)
+    for (const k of r.publicKeys) expect(s.cacheControl('public', k)).toBe(IMMUTABLE)
+    expect(r.privateKeys).toEqual(['d/q/web.jpg', 'd/q/full.jpg'])
+    for (const k of r.privateKeys) expect(s.cacheControl('private', k)).toBeUndefined()
+  })
+})

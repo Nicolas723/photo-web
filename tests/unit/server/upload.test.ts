@@ -9,6 +9,7 @@ vi.mock('@/server/supabase', () => ({
   },
 }))
 
+import sharp from 'sharp'
 import { requireAdmin } from '@/server/auth'
 import { memoryStorage } from '@/server/media/storage'
 import { createUpload, processUpload, validateUploadRequest } from '@/server/media/upload'
@@ -153,6 +154,14 @@ describe('processUpload', () => {
     expect(upd[0]).toBe('update')
     expect(upd[1][0]).toMatchObject({ status: 'error' })
     expect((upd[1][0] as { error: string }).error.length).toBeGreaterThan(5)
+  })
+  it('formato real no admitido (GIF declarado JPEG) → 422 unsupported y fila en error', async () => {
+    const key = `originals/${ID}/a.jpg`
+    const s = memoryStorage()
+    await s.put('private', key, await sharp({ create: { width: 64, height: 64, channels: 3, background: '#888' } }).gif().toBuffer(), 'image/jpeg')
+    const { db, calls } = fakeDb([{ data: { id: ID, original_key: key, mime: 'image/jpeg' } }, { data: null }])
+    expect(await processUpload(db, ID, s)).toEqual({ status: 422, error: 'unsupported' })
+    expect((calls[1].ops[0][1][0] as { error: string }).error).toMatch(/JPEG, PNG o TIFF/)
   })
   it('error inesperado → 500 genérico y fila en error', async () => {
     const row = { id: ID, original_key: 'k', mime: 'image/jpeg' }
