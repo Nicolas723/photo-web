@@ -125,10 +125,10 @@ describe('saveGallery', () => {
     expect(JSON.stringify(r.values)).not.toContain(r.accessCode!)
   })
 
-  it('contraseña propia: entre 8 y 128; no se devuelve ni se repite en los valores', async () => {
+  it('contraseña propia: entre 10 y 128; no se devuelve ni se repite en los valores', async () => {
     const { saveGallery } = await import('@/app/admin/(panel)/galerias/actions')
     const { verifyPassword } = await import('@/server/galleries/password')
-    const short = await saveGallery(null, form({ customPassword: 'corta12' }))
+    const short = await saveGallery(null, form({ customPassword: 'corta1234' }))
     expect(short).toMatchObject({ ok: false, errors: { customPassword: 'too-short' } })
     expect(st.tables.galleries ?? []).toHaveLength(0)
     const long = await saveGallery(null, form({ customPassword: 'x'.repeat(129) }))
@@ -137,6 +137,8 @@ describe('saveGallery', () => {
     expect(ok).toMatchObject({ ok: true, accessCode: null })
     expect(await verifyPassword('mi-clave-larga', (st.tables.galleries[0] as { password_hash: string }).password_hash)).toBe(true)
     expect(JSON.stringify(ok)).not.toContain('mi-clave-larga')
+    const ten = await saveGallery(null, form({ customPassword: 'diezcaract' }))
+    expect(ten).toMatchObject({ ok: true })
     const bad = await saveGallery(null, form({ customPassword: 'corta' }))
     expect(JSON.stringify(bad)).not.toContain('corta')
   })

@@ -6,11 +6,6 @@ import { getPublishedSource } from '@/content/source'
 import { createSupabaseAdminClient } from '@/server/supabase'
 import { fontVariableClasses } from '@/theme/fonts'
 
-export const metadata: Metadata = {
-  title: 'Galería privada',
-  robots: { index: false, follow: false, nocache: true },
-}
-
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/
 
 /** Solo el idioma: nada más de la galería se lee aquí. `es` si el token es inválido o desconocido. */
@@ -23,6 +18,16 @@ async function lookupLocale(token: string): Promise<'es' | 'en'> {
     return data?.locale === 'en' ? 'en' : 'es'
   } catch {
     return 'es'
+  }
+}
+
+/** El título sigue el idioma de la galería (misma consulta cacheada que el layout). */
+export async function generateMetadata({ params }: LayoutProps<'/g/[token]'>): Promise<Metadata> {
+  const { token } = await params
+  const lang = await lookupLocale(token)
+  return {
+    title: lang === 'en' ? 'Private gallery' : 'Galería privada',
+    robots: { index: false, follow: false, nocache: true },
   }
 }
 

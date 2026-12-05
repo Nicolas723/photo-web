@@ -191,7 +191,7 @@ La fecha de caducidad se cuenta en **hora de Colombia**: la galería sigue abier
 
 ### Marca de agua
 
-Si la activas, las previsualizaciones que ve el cliente llevan el texto que elijas (posición y opacidad ajustables). **Los originales nunca la llevan.** Si cambias la marca después de subir fotos, aparece el aviso "Previsualizaciones desactualizadas": pulsa **Regenerar previsualizaciones** antes de publicar, para que ninguna foto se vea con la marca anterior o sin marca.
+Si la activas, las previsualizaciones que ve el cliente llevan el texto que elijas (posición y opacidad ajustables). **Los originales nunca la llevan.** Si cambias la marca después de subir fotos, aparece el aviso "Previsualizaciones desactualizadas": pulsa **Regenerar previsualizaciones** antes de publicar, para que ninguna foto se vea con la marca anterior o sin marca. En una galería que **ya está publicada**, regenera las previsualizaciones justo después de cambiar la marca de agua.
 
 ### Descargas
 
@@ -216,6 +216,7 @@ Para borrarla hay que escribir el nombre del cliente. **Se borran la galería, s
 ### Privacidad
 
 - Todo es privado: las fotos de una galería nunca están en el almacén público.
-- Las imágenes y descargas se sirven con **enlaces firmados de corta duración**; un enlace copiado deja de funcionar al poco tiempo.
-- El acceso se guarda en una cookie que dura 7 días. **Restablecer la contraseña cierra todas las sesiones abiertas** de esa galería.
+- Las imágenes y descargas se sirven con **enlaces firmados de corta duración**; un enlace copiado deja de funcionar al poco tiempo. Las previsualizaciones y los enlaces de descarga siguen siendo válidos **hasta 1 hora** después de emitirse; los de un ZIP duran `min(300 s + 10 s × fotos, 1 hora)`.
+- El acceso se guarda en una cookie que dura 7 días. **Restablecer la contraseña cierra todas las sesiones abiertas** de esa galería. Para cortar el acceso de un cliente de inmediato, usa **Restablecer contraseña**. Despublicar y volver a publicar la galería **reactiva las sesiones que ya estaban abiertas**.
+- La contraseña propia debe tener al menos 10 caracteres.
 - Los intentos de contraseña tienen límite: tras varios fallos se pide esperar 15 minutos.

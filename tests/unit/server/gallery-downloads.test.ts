@@ -51,6 +51,7 @@ vi.mock('@/server/supabase', () => ({
           : { select: () => ({
             eq: () => ({
               order: async () => ({ data: rows, error: null }),
+              limit: async () => ({ data: (rows as { photos: { id: string } }[]).map((r) => ({ photo_id: r.photos.id })), error: null }),
               in: async (_k: string, ids: string[]) => ({ data: ids.filter((i) => i !== FOREIGN).map((photo_id) => ({ photo_id })), error: null }),
             }),
           }) },
