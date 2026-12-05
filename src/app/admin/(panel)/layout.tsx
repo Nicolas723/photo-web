@@ -8,7 +8,8 @@ async function Guard({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-// Barra superior en móvil, lateral desde md. Cada página de /admin vuelve a verificar la sesión.
+// Barra superior en móvil, lateral desde md. El Guard solo evita pintar el marco a quien no es admin:
+// un layout NO protege los datos; cada página/componente que lee usa getAdminDb()/getAdminOrRedirect().
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
     <div data-scene="papel" className="min-h-dvh bg-bg text-text md:grid md:grid-cols-[14rem_1fr]">

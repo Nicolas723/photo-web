@@ -1,5 +1,6 @@
 'use server'
 
+import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { requireAdminAction } from '@/server/auth'
 import { getUsage } from '@/server/media/usage'
@@ -10,25 +11,38 @@ const GB = 1024 ** 3
 const MAX_GB = 1024 * 1024 // 1 PB: tope de cordura
 const MAX_OPS = 1_000_000_000
 
-function parseNumber(value: FormDataEntryValue | null): number {
-  if (typeof value !== 'string') return NaN
-  const t = value.trim().replace(',', '.')
-  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN
-}
+const storageSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/\s/g, ''))
+  .transform((v) => {
+    // "1.000" o "1.000,5": el punto seguido de exactamente 3 dígitos agrupa miles.
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v)) return v.replace(/\./g, '').replace(',', '.')
+    return v.replace(',', '.')
+  })
+  .pipe(z.string().regex(/^\d+(\.\d+)?$/))
+  .transform(Number)
+  .pipe(z.number().gt(0).max(MAX_GB))
+
+const opsSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[.\s]/g, ''))
+  .pipe(z.string().regex(/^\d+$/))
+  .transform(Number)
+  .pipe(z.number().int().gt(0).max(MAX_OPS))
 
 /** Edita los límites de uso (solo útil al pasar a un plan pago). Almacenamiento en GB (admite decimales). */
 export async function updateUsageLimits(_prev: UsageLimitsState, formData: FormData): Promise<UsageLimitsState> {
   const auth = await requireAdminAction()
   if (!auth.ok) return { ok: false, error: auth.error === 'unauthorized' ? 'Sesión caducada. Entra de nuevo.' : 'No tienes permiso para hacer esto.' }
 
-  const storageGb = parseNumber(formData.get('storageGb'))
-  const writeOps = parseNumber(formData.get('writeOps'))
-  if (!Number.isFinite(storageGb) || storageGb <= 0 || storageGb > MAX_GB) {
-    return { ok: false, error: 'El almacenamiento debe ser un número de GB mayor que 0.' }
-  }
-  if (!Number.isInteger(writeOps) || writeOps <= 0 || writeOps > MAX_OPS) {
-    return { ok: false, error: 'Las escrituras deben ser un número entero mayor que 0.' }
-  }
+  const storage = storageSchema.safeParse(formData.get('storageGb'))
+  const ops = opsSchema.safeParse(formData.get('writeOps'))
+  if (!storage.success) return { ok: false, error: 'El almacenamiento debe ser un número de GB mayor que 0.' }
+  if (!ops.success) return { ok: false, error: 'Las escrituras deben ser un número entero mayor que 0.' }
+  const storageGb = storage.data
+  const writeOps = ops.data
   const storageBytes = Math.round(storageGb * GB)
 
   let usage

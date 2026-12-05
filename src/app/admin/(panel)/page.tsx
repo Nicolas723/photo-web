@@ -4,7 +4,7 @@ import { UsageLimitsForm } from '@/components/admin/UsageLimitsForm'
 import { UsageMeter } from '@/components/admin/UsageMeter'
 import { hasBackend } from '@/server/env'
 import { getUsage } from '@/server/media/usage'
-import { createSupabaseAdminClient } from '@/server/supabase'
+import { getAdminDb } from '@/server/admin/dal'
 import { updateUsageLimits } from '@/server/admin/usage-actions'
 
 const GB = 1024 ** 3
@@ -12,9 +12,10 @@ const GB = 1024 ** 3
 async function Usage() {
   await connection()
   if (!hasBackend()) return <p className="font-mono text-sm text-muted">Sin backend: no hay datos de uso.</p>
+  const { db } = await getAdminDb() // verifica admin aquí: el layout no protege este segmento
   let usage
   try {
-    usage = await getUsage(createSupabaseAdminClient())
+    usage = await getUsage(db)
   } catch {
     return (
       <p role="alert" className="font-mono text-sm text-accent">
@@ -27,7 +28,7 @@ async function Usage() {
       <UsageMeter usage={usage} />
       <UsageLimitsForm
         action={updateUsageLimits}
-        storageGb={String(Math.round((usage.limitBytes / GB) * 100) / 100)}
+        storageGb={(Math.round((usage.limitBytes / GB) * 100) / 100).toLocaleString('es-ES', { maximumFractionDigits: 2, useGrouping: false })}
         writeOps={usage.writeOpsLimit}
       />
     </>
