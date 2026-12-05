@@ -19,3 +19,10 @@ it('fallback: mayor ancho ≤ 1600', () => {
   expect(photoFallbackSrc(p)).toBe('/samples/p01/1600.webp')
   expect(photoFallbackSrc({ ...p, width: 1000 })).toBe('/samples/p01/960.webp')
 })
+
+it('sources tiene prioridad sobre base y no hay AVIF', () => {
+  const s = { ...p, sources: [{ w: 960, url: 'u960' }, { w: 2400, url: 'u2400' }] }
+  expect(photoSrcSet(s, 'webp')).toBe('u960 960w, u2400 2400w')
+  expect(photoSrcSet(s, 'avif')).toBe('')
+  expect(photoFallbackSrc(s)).toBe('u960')
+})

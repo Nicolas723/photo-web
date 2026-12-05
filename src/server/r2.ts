@@ -87,6 +87,12 @@ export function presignDownload(
   )
 }
 
+/** URL firmada para ver en línea (sin Content-Disposition: attachment); p. ej. previsualizaciones de galería. */
+export function presignView(key: string, expiresIn = 3600): Promise<string> {
+  const env = requireEnv()
+  return getSignedUrl(r2Client(), new GetObjectCommand({ Bucket: bucketName(env, 'private'), Key: key }), { expiresIn })
+}
+
 export async function putObject(
   bucket: Bucket,
   key: string,

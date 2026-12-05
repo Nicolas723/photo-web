@@ -12,6 +12,8 @@ export async function proxy(request: NextRequest) {
     // Sin backend no hay sesión que refrescar: la página de login avisa y /admin redirige.
     return hasBackend() ? updateAdminSession(request) : NextResponse.next()
   }
+  // Galerías privadas: sin idioma en la URL ni sesión de Supabase (el acceso va por cookie propia).
+  if (decision.kind === 'gallery') return NextResponse.next()
   // Solo con la cookie de Draft Mode (el iframe de vista previa) se refresca la sesión en rutas públicas,
   // para que un token caducado se renueve. Sin ella, ninguna llamada a Supabase.
   const refreshed = hasBackend() && request.cookies.has(DRAFT_COOKIE) ? await updateAdminSession(request, { guard: false }) : null

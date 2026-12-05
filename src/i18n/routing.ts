@@ -30,8 +30,9 @@ export function matchesProxy(pathname: string): boolean {
   return /^\/((?!_next\/|api\/)[^.]*)$/.test(pathname)
 }
 
-/** Decisión del proxy: /admin queda fuera del enrutamiento de idiomas. */
-export function routeRequest(pathname: string): { kind: 'admin' } | RouteDecision {
+/** Decisión del proxy: /admin y /g (galerías privadas) quedan fuera del enrutamiento de idiomas. */
+export function routeRequest(pathname: string): { kind: 'admin' } | { kind: 'gallery' } | RouteDecision {
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return { kind: 'admin' }
+  if (pathname.startsWith('/g/')) return { kind: 'gallery' }
   return routeLocale(pathname)
 }

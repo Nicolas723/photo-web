@@ -50,6 +50,8 @@ export type Photo = {
   blurDataURL: string
   /** Ruta base de los derivados, sin ancho ni extensión (p. ej. /samples/p01). */
   base: string
+  /** Fuentes WebP explícitas (URLs firmadas, galerías privadas). Si existen, mandan sobre `base`. Nunca se guardan. */
+  sources?: { w: number; url: string }[]
   exif?: Exif
 }
 

@@ -47,7 +47,7 @@ export function Picture({ photo, locale, sizes, priority, fit = 'cover', classNa
       }}
     >
       <picture>
-        <source type="image/avif" srcSet={photoSrcSet(photo, 'avif')} sizes={sizes} />
+        {!photo.sources?.length && <source type="image/avif" srcSet={photoSrcSet(photo, 'avif')} sizes={sizes} />}
         <source type="image/webp" srcSet={photoSrcSet(photo, 'webp')} sizes={sizes} />
         <img
           ref={img}

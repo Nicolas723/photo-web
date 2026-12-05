@@ -38,3 +38,12 @@ describe('proxy y Draft Mode', () => {
     expect(res.cookies.get('sb')?.value).toBe('nuevo')
   })
 })
+
+describe('proxy y galerías privadas', () => {
+  it('/g/<token> no se reescribe ni toca Supabase', async () => {
+    const res = await run(`/g/${'A'.repeat(22)}`, '__prerender_bypass=x')
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull()
+    expect(res.status).toBe(200)
+    expect(refresh).not.toHaveBeenCalled()
+  })
+})

@@ -29,3 +29,11 @@ it('marca la carga para ocultar el blur', () => {
   fireEvent.load(img)
   expect(img.closest('[data-loaded]')).toHaveAttribute('data-loaded', 'true')
 })
+
+it('con fuentes firmadas: solo WebP y sin AVIF', () => {
+  const photo = { ...p, sources: [{ w: 960, url: 'https://r2/x/960' }, { w: 1600, url: 'https://r2/x/1600' }] }
+  const { container } = render(<Picture photo={photo} locale="es" sizes="50vw" />)
+  expect([...container.querySelectorAll('source')].map((s) => s.getAttribute('type'))).toEqual(['image/webp'])
+  expect(container.querySelector('source')?.getAttribute('srcset')).toBe('https://r2/x/960 960w, https://r2/x/1600 1600w')
+  expect(screen.getByRole('img')).toHaveAttribute('src', 'https://r2/x/1600')
+})

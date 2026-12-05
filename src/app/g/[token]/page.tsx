@@ -1,0 +1,98 @@
+import { Suspense } from 'react'
+import { connection } from 'next/server'
+import { notFound } from 'next/navigation'
+import { ExpiredNotice } from '@/components/gallery-private/ExpiredNotice'
+import { HtmlLang } from '@/components/gallery-private/HtmlLang'
+import { PasswordGate } from '@/components/gallery-private/PasswordGate'
+import { PrivateGallery } from '@/components/gallery-private/PrivateGallery'
+import type { Photo, ViewId } from '@/content/model'
+import { getPublishedSource } from '@/content/source'
+import { VIEW_IDS } from '@/content/model'
+import { galleryState, getGalleryByToken, requireGalleryAccess } from '@/server/galleries/access'
+import { galleryPreviewKey, GALLERY_PREVIEW_WIDTHS } from '@/server/media/keys'
+import { presignView } from '@/server/r2'
+import { createSupabaseAdminClient } from '@/server/supabase'
+import { enterGallery } from './actions'
+
+export default function GalleryPage({ params }: PageProps<'/g/[token]'>) {
+  // Dinámica y sin caché; el Suspense es lo que exige cacheComponents para el acceso a la petición.
+  return (
+    <Suspense fallback={null}>
+      <GalleryContent params={params} />
+    </Suspense>
+  )
+}
+
+async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['params'] }) {
+  await connection()
+  const { token } = await params
+  const db = createSupabaseAdminClient()
+  const row = await getGalleryByToken(db, token)
+  if (!row) notFound()
+  const state = galleryState(row, new Date())
+  if (state === 'unpublished') notFound()
+  const locale = row.locale === 'en' ? 'en' : 'es'
+
+  if (state === 'expired') {
+    const { footer } = await getPublishedSource().getSettings()
+    return (
+      <>
+        <HtmlLang lang={locale} />
+        <ExpiredNotice locale={locale} email={footer.email} phone={footer.phone} />
+      </>
+    )
+  }
+
+  const access = await requireGalleryAccess(token)
+  if (!access) {
+    return (
+      <>
+        <HtmlLang lang={locale} />
+        <PasswordGate action={enterGallery.bind(null, token)} locale={locale} clientName={row.client_name} />
+      </>
+    )
+  }
+
+  const photos = await loadPhotos(db, row.id, locale)
+  const g = (row.gallery ?? {}) as { defaultView?: ViewId; enabledViews?: ViewId[] }
+  const enabledViews = g.enabledViews?.filter((v) => VIEW_IDS.includes(v)) ?? []
+  const views = enabledViews.length ? enabledViews : [...VIEW_IDS]
+  const defaultView = g.defaultView && views.includes(g.defaultView) ? g.defaultView : views[0]
+  return (
+    <>
+      <HtmlLang lang={locale} />
+      <PrivateGallery clientName={row.client_name} photos={photos} locale={locale} defaultView={defaultView} enabledViews={views} />
+    </>
+  )
+}
+
+type PhotoRow = { position: number; photos: { id: string; width: number | null; height: number | null; blur_data_url: string | null; status: string } | null }
+
+/** Fotos listas en orden; las URLs firmadas se construyen en cada petición y no se guardan. */
+async function loadPhotos(db: ReturnType<typeof createSupabaseAdminClient>, galleryId: string, locale: 'es' | 'en'): Promise<Photo[]> {
+  const { data, error } = await db
+    .from('gallery_photos')
+    .select('position, photos(id, width, height, blur_data_url, status)')
+    .eq('gallery_id', galleryId)
+    .order('position')
+  if (error) throw new Error('gallery-photos-failed')
+  const rows = ((data ?? []) as unknown as PhotoRow[]).filter((r) => r.photos?.status === 'ready' && r.photos.width && r.photos.height)
+  return Promise.all(
+    rows.map(async (r, i) => {
+      const p = r.photos!
+      const width = p.width!
+      const fit = GALLERY_PREVIEW_WIDTHS.filter((w) => w <= width)
+      const widths = fit.length ? fit : [GALLERY_PREVIEW_WIDTHS[0]]
+      const sources = await Promise.all(widths.map(async (w) => ({ w, url: await presignView(galleryPreviewKey(p.id, w)) })))
+      return {
+        id: p.id,
+        alt: locale === 'en' ? { es: `Foto ${i + 1}`, en: `Photo ${i + 1}` } : { es: `Foto ${i + 1}` },
+        width,
+        height: p.height!,
+        blurDataURL: p.blur_data_url ?? '',
+        base: '',
+        sources,
+      }
+    }),
+  )
+}
