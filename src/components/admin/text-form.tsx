@@ -3,6 +3,7 @@
 import { useActionState, useId, useState, type ReactNode } from 'react'
 import type { FormValues, TextFormState } from '@/server/admin/texts'
 import { SortableList } from './SortableList'
+import { TranslateControls } from './translation'
 
 export const field =
   'w-full border-b border-line bg-transparent py-2 text-lg outline-none transition-colors focus-visible:border-accent aria-[invalid=true]:border-accent'
@@ -89,9 +90,12 @@ export function LtInput({ label, value, onChange, multiline, error }: { label: s
         {error && <p className="font-mono text-sm text-accent">{error}</p>}
       </div>
       <div className="grid gap-1">
-        <label htmlFor={`${id}-en`} className={labelCls}>
-          {label} (en)
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={`${id}-en`} className={labelCls}>
+            {label} (en)
+          </label>
+          <TranslateControls getEs={() => value.es} onResult={(en) => onChange({ ...value, en })} />
+        </div>
         <Tag {...extra} id={`${id}-en`} value={value.en} onChange={(e) => onChange({ ...value, en: e.target.value })} className={field} />
       </div>
     </div>

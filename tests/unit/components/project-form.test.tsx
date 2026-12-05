@@ -21,11 +21,11 @@ it('muestra errores con aria-invalid y aria-describedby', () => {
   expect(screen.getByText('Añade al menos una foto lista antes de publicar')).toBeInTheDocument()
 })
 
-it('el botón de traducir está desactivado con título', () => {
+it('el botón de traducir está desactivado con su explicación', () => {
   render(<ProjectFormView state={null} pending={false} action={noop} />)
   const [btn] = screen.getAllByRole('button', { name: 'Traducir automáticamente' })
   expect(btn).toHaveAttribute('aria-disabled', 'true')
-  expect(btn).toHaveAttribute('title', 'Disponible próximamente')
+  expect(screen.getAllByText('Activa AI Gateway en Vercel para usar la traducción').length).toBeGreaterThan(0)
 })
 
 it('créditos: añadir y quitar filas', async () => {

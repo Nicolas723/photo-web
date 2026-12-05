@@ -1,14 +1,21 @@
 import { Suspense } from 'react'
 import { PanelNav } from '@/components/admin/PanelNav'
+import { TranslationProvider } from '@/components/admin/translation'
 import { PublishBar } from '@/components/admin/PublishBar'
 import { getAdminDb } from '@/server/admin/dal'
 import { hasPendingDrafts } from '@/server/admin/drafts'
+import { translationAvailable } from '@/server/admin/translate'
 import { getAdminOrRedirect } from '@/server/session'
 import { signOut } from '../login/actions'
+import { translateText } from './actions'
 
 async function Guard({ children }: { children: React.ReactNode }) {
-  await getAdminOrRedirect()
-  return <>{children}</>
+  await getAdminOrRedirect() // tras connection(): la disponibilidad se lee en la petición, no al compilar
+  return (
+    <TranslationProvider translate={translateText} available={translationAvailable()}>
+      {children}
+    </TranslationProvider>
+  )
 }
 
 /** Barra "Hay cambios sin publicar": lee los borradores con el cliente admin vía el DAL. */
