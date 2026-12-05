@@ -57,23 +57,23 @@ describe('requireAdmin', () => {
   })
   it('sin sesión → 401', async () => {
     supa.client = userClient({ user: false })
-    const r = await requireAdmin()
+    const r = await requireAdmin(new Request('http://localhost/x'))
     expect(r).toBeInstanceOf(Response)
     expect((r as Response).status).toBe(401)
     expect(await (r as Response).json()).toEqual({ error: 'unauthorized' })
   })
   it('sesión no admin → 403', async () => {
     supa.client = userClient({ user: true, isAdmin: false })
-    const r = await requireAdmin()
+    const r = await requireAdmin(new Request('http://localhost/x'))
     expect((r as Response).status).toBe(403)
   })
   it('error en el RPC → 403', async () => {
     supa.client = userClient({ user: true, rpcError: true })
-    expect(((await requireAdmin()) as Response).status).toBe(403)
+    expect(((await requireAdmin(new Request('http://localhost/x'))) as Response).status).toBe(403)
   })
   it('admin → userId', async () => {
     supa.client = userClient({ user: true, isAdmin: true })
-    expect(await requireAdmin()).toEqual({ userId: 'u1' })
+    expect(await requireAdmin(new Request('http://localhost/x'))).toEqual({ userId: 'u1' })
   })
 })
 

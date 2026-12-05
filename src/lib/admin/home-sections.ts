@@ -73,7 +73,7 @@ function photoRefs(s: StoredSection): { photoId: string; alt: { es: string } }[]
 export function sectionProblems(s: StoredSection, mediaBaseUrl?: string): string | null {
   const refs = photoRefs(s)
   if (refs.some((r) => r.photoId === PENDING_PHOTO_ID)) return 'Elige la foto de la sección "Texto con imagen".'
-  if (refs.some((r) => !r.alt.es.trim())) return 'Cada foto necesita su texto alternativo en español; si no, la sección no se verá en el sitio.'
+  if (refs.some((r) => !r.alt.es.trim())) return 'Una foto no tiene texto alternativo en español: añádelo en la pestaña Fotos del proyecto; si no, la sección no se verá en el sitio.'
   if (s.type === 'hero' && s.style === 'video') {
     if (!(s.video?.src && s.video.poster)) return 'La portada en video necesita el video y su imagen de portada.'
     if (mediaBaseUrl !== undefined && !s.video.src.startsWith(`${mediaBaseUrl}/v/`)) return 'El video de la portada no es válido: súbelo de nuevo.'

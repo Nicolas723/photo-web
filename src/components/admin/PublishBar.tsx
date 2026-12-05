@@ -51,7 +51,7 @@ export function PublishBar({ pending, onPublish = publishDrafts, onDiscard = dis
 
   return (
     <>
-      <p role="status" className="mb-4 font-mono text-sm empty:hidden">
+      <p role="status" className="min-h-5 font-mono text-sm">
         {message}
       </p>
       {pending && (

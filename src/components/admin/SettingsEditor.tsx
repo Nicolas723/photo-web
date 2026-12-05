@@ -160,7 +160,7 @@ export function GalleryLimitForm({ initial }: { initial: number }) {
   return (
     <form action={action} noValidate key={state ? JSON.stringify(state) : 'init'} className="grid max-w-xl gap-4 border border-line p-6">
       <h2 className="text-xl font-semibold tracking-tight">Fotos por galería</h2>
-      <p className="text-sm text-muted">Máximo de fotos de un proyecto (1 a 500). Se aplica al momento, sin publicar.</p>
+      <p className="text-sm text-muted">Máximo de fotos por galería privada (1 a 500). Se aplica al momento, sin publicar.</p>
       <FormStatus state={state} okText="Límite guardado." />
       <div className="grid gap-1">
         <label htmlFor="set-gallery-limit" className={labelCls}>

@@ -20,7 +20,7 @@ const call = async (t: unknown) => (await import('@/app/admin/(panel)/actions'))
 describe('translateText', () => {
   it.each(['unauthorized', 'forbidden'])('%s → no llama al modelo', async (error) => {
     st.auth = { ok: false, error }
-    expect(await call('Hola')).toEqual({ ok: false, error: 'failed' })
+    expect(await call('Hola')).toEqual({ ok: false, error: 'session' })
     expect(st.run).not.toHaveBeenCalled()
   })
 

@@ -28,7 +28,7 @@ export function assertSameOrigin(request: Request): boolean {
  * Usa getUser() (verifica el token contra Supabase), nunca getSession().
  * Con `request`, las peticiones que modifican datos exigen el mismo Origin.
  */
-export async function requireAdmin(request?: Request): Promise<{ userId: string } | Response> {
+export async function requireAdmin(request: Request): Promise<{ userId: string } | Response> {
   if (request && request.method !== 'GET' && request.method !== 'HEAD' && !assertSameOrigin(request)) {
     return Response.json({ error: 'forbidden' }, { status: 403 })
   }

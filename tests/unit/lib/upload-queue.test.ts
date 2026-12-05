@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { UploadError, createUploadQueue, type QueueDeps, type QueueFile, type QueueState } from '@/lib/admin/upload-queue'
+import { REASON_MESSAGE, UploadError, createUploadQueue, type QueueDeps, type QueueFile, type QueueState } from '@/lib/admin/upload-queue'
 
 const file = (name: string, size = 100, type = 'image/jpeg'): QueueFile => ({ name, size, type })
 
@@ -178,5 +178,17 @@ describe('cola de subida', () => {
     q.add([file('c')])
     await q.idle()
     expect(q.getState().files.map((f) => f.status)).toEqual(['ready', 'ready', 'ready'])
+  })
+})
+
+describe('upload-browser: sesión caducada', () => {
+  it('401/403 al pedir la URL o procesar → motivo session', async () => {
+    const { presignRequest, processRequest } = await import('@/lib/admin/upload-browser')
+    const res = (status: number) => (async () => new Response('{}', { status })) as unknown as typeof fetch
+    const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    await expect(presignRequest(file, res(401))).rejects.toMatchObject({ reason: 'session' })
+    await expect(presignRequest(file, res(403))).rejects.toMatchObject({ reason: 'session' })
+    expect(await processRequest('id', res(401))).toEqual({ ok: false, reason: 'session' })
+    expect(REASON_MESSAGE.session).toBe('Tu sesión caducó. Vuelve a entrar y pulsa Reintentar.')
   })
 })

@@ -44,3 +44,9 @@ it('barras con role meter/progressbar accesible', () => {
   render(<UsageMeter usage={usage(4.5)} />)
   expect(screen.getAllByRole('meter')).toHaveLength(2)
 })
+
+it('al 100 % dice que las subidas están bloqueadas, no "cerca"', () => {
+  render(<UsageMeter usage={usage(9)} />)
+  expect(screen.getByRole('status')).toHaveTextContent('Has llegado al límite: las subidas están bloqueadas')
+  expect(screen.getByRole('status')).not.toHaveTextContent(/cerca/)
+})

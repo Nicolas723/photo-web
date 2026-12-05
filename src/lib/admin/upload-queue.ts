@@ -13,6 +13,7 @@ export type FailReason =
   | 'unsupported'
   | 'missing'
   | 'network'
+  | 'session'
   | 'already-processing-or-done'
 
 export const REASON_MESSAGE: Record<FailReason, string> = {
@@ -24,6 +25,7 @@ export const REASON_MESSAGE: Record<FailReason, string> = {
   unsupported: 'Esa imagen no se puede procesar (formato o color no admitidos).',
   missing: 'La subida no llegó a completarse. Inténtalo de nuevo.',
   network: 'Error de red. Comprueba la conexión e inténtalo de nuevo.',
+  session: 'Tu sesión caducó. Vuelve a entrar y pulsa Reintentar.',
   'already-processing-or-done': 'Esta foto ya se está procesando o ya está lista.',
 }
 

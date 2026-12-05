@@ -129,11 +129,11 @@ export function ThemeEditor({ initial, onSave, previewPath = '/' }: Props) {
                   <ColorField key={key} id={`${scene}-${key}`} text={`${text} ${scene}`} value={s[key]} onChange={(v) => setScene(scene, key, v)} />
                 ))}
               </div>
-              {ratio < MIN_TEXT_CONTRAST && (
-                <p role="status" className="font-mono text-sm text-accent">
-                  Contraste bajo en {SCENE_LABEL[scene]}: el texto sobre el fondo es {ratio.toFixed(1)}:1 (mínimo recomendado {MIN_TEXT_CONTRAST}:1).
-                </p>
-              )}
+              {/* Región viva siempre montada (sr-only mientras no hay aviso): así el aviso se anuncia al aparecer. */}
+              <p role="status" className={ratio < MIN_TEXT_CONTRAST ? 'font-mono text-sm text-accent' : 'sr-only'}>
+                {ratio < MIN_TEXT_CONTRAST &&
+                  `Contraste bajo en ${SCENE_LABEL[scene]}: el texto sobre el fondo es ${ratio.toFixed(1)}:1 (mínimo recomendado ${MIN_TEXT_CONTRAST}:1).`}
+              </p>
             </fieldset>
           )
         })}
@@ -198,7 +198,7 @@ export function ThemeEditor({ initial, onSave, previewPath = '/' }: Props) {
           <button type="button" disabled={busy} onClick={save} className={`${button} border-text bg-text text-bg hover:border-accent hover:bg-accent`}>
             {busy ? 'Guardando…' : 'Guardar borrador'}
           </button>
-          <p role="status" className="font-mono text-sm empty:hidden">
+          <p role="status" className="min-h-5 font-mono text-sm">
             {message}
           </p>
         </div>

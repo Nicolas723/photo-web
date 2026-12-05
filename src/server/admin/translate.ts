@@ -5,7 +5,7 @@ import { generateText } from 'ai'
 export const TRANSLATION_MODEL = 'anthropic/claude-haiku-5.5'
 export const MAX_TRANSLATE_CHARS = 5000
 
-export type TranslateError = 'unavailable' | 'empty' | 'too-long' | 'failed'
+export type TranslateError = 'unavailable' | 'empty' | 'too-long' | 'session' | 'failed'
 export type TranslateResult = { ok: true; text: string } | { ok: false; error: TranslateError }
 
 const INSTRUCTIONS = [

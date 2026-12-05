@@ -34,8 +34,9 @@ function Bar({ label, value, max, text }: { label: string; value: number; max: n
 
 /** Medidor de uso del plan gratuito: almacenamiento y escrituras del mes. */
 export function UsageMeter({ usage }: { usage: UsageSnapshot }) {
-  const warn =
-    ratio(usage.usedBytes, usage.limitBytes) >= WARN_AT || ratio(usage.writeOps, usage.writeOpsLimit) >= WARN_AT
+  const worst = Math.max(ratio(usage.usedBytes, usage.limitBytes), ratio(usage.writeOps, usage.writeOpsLimit))
+  const warn = worst >= WARN_AT
+  const blocked = worst >= 1
   return (
     <section aria-labelledby="usage-title" className="grid gap-6 border border-line p-6">
       <h2 id="usage-title" className="text-xl font-semibold tracking-tight">
@@ -43,7 +44,7 @@ export function UsageMeter({ usage }: { usage: UsageSnapshot }) {
       </h2>
       {warn && (
         <p role="status" className="border-l-2 border-accent pl-3 font-mono text-sm text-accent">
-          Estás cerca de un límite del plan gratuito.
+          {blocked ? 'Has llegado al límite: las subidas están bloqueadas' : 'Estás cerca de un límite del plan gratuito.'}
         </p>
       )}
       <Bar

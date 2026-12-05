@@ -55,3 +55,9 @@ it('avisa de secciones descartadas y pide confirmar al guardar', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))
   expect(onSave).toHaveBeenCalledTimes(1)
 })
+
+it('los botones Quitar incluyen el índice de la sección', () => {
+  render(<HomeBuilder initial={[a, b]} {...props} />)
+  expect(screen.getByRole('button', { name: 'Quitar Frase 1' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Quitar Llamada a la acción 2' })).toBeInTheDocument()
+})

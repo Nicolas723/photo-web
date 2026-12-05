@@ -1,7 +1,7 @@
 import { UploadError, type FailReason, type ProcessOutcome, type QueueDeps } from './upload-queue'
 
 const KNOWN: FailReason[] = [
-  'unsupported-type', 'too-large', 'storage-limit', 'ops-limit', 'unreadable', 'unsupported', 'missing', 'network', 'already-processing-or-done',
+  'unsupported-type', 'too-large', 'storage-limit', 'ops-limit', 'unreadable', 'unsupported', 'missing', 'network', 'session', 'already-processing-or-done',
 ]
 const asReason = (v: unknown, fallback: FailReason): FailReason => (KNOWN.includes(v as FailReason) ? (v as FailReason) : fallback)
 
@@ -29,6 +29,7 @@ export async function presignRequest(file: File, fetchFn: typeof fetch = fetch):
   if (res.status === 200 && typeof body.photoId === 'string' && typeof body.uploadUrl === 'string') {
     return { photoId: body.photoId, uploadUrl: body.uploadUrl }
   }
+  if (res.status === 401 || res.status === 403) throw new UploadError('session')
   if (res.status === 409) throw new UploadError(asReason(body.error, 'storage-limit'), body.usage)
   if (res.status === 400) throw new UploadError(asReason(body.error, 'unreadable'))
   throw new UploadError('network')
@@ -43,6 +44,7 @@ export async function processRequest(photoId: string, fetchFn: typeof fetch = fe
     return { ok: false, reason: 'network' }
   }
   if (res.status === 200) return { ok: true }
+  if (res.status === 401 || res.status === 403) return { ok: false, reason: 'session' }
   const body = await json(res)
   if (res.status === 404) return { ok: false, reason: 'missing' }
   if (res.status === 409) return { ok: false, reason: 'already-processing-or-done' }

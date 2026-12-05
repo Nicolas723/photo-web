@@ -10,7 +10,7 @@ const textSchema = z.string().max(MAX_TRANSLATE_CHARS)
 export async function translateText(text: string): Promise<TranslateResult> {
   try {
     const auth = await requireAdminAction()
-    if (!auth.ok) return { ok: false, error: 'failed' }
+    if (!auth.ok) return { ok: false, error: 'session' }
     const parsed = textSchema.safeParse(text)
     if (!parsed.success) {
       return { ok: false, error: typeof text === 'string' && text.length > MAX_TRANSLATE_CHARS ? 'too-long' : 'failed' }

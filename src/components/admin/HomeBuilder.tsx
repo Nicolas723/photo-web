@@ -118,7 +118,7 @@ export function HomeBuilder({ initial, dropped = 0, photos, mediaBaseUrl, projec
                     <button type="button" data-section-toggle={s.id} className={smallBtn} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : s.id)}>
                       {expanded ? 'Cerrar' : 'Editar'}
                     </button>
-                    <button type="button" className={smallBtn} aria-label={`Quitar ${SECTION_LABEL[s.type]}`} onClick={() => setSections((l) => l.filter((x) => x.id !== s.id))}>
+                    <button type="button" className={smallBtn} aria-label={`Quitar ${SECTION_LABEL[s.type]} ${sections.indexOf(s) + 1}`} onClick={() => setSections((l) => l.filter((x) => x.id !== s.id))}>
                       Quitar
                     </button>
                   </div>
@@ -171,9 +171,15 @@ export function HomeBuilder({ initial, dropped = 0, photos, mediaBaseUrl, projec
           <button type="button" className={submitBtn} disabled={pending} onClick={save}>
             Guardar borrador
           </button>
-          <p role={status?.ok === false ? 'alert' : 'status'} className={`font-mono text-sm ${status?.ok === false ? 'text-accent' : 'text-muted'}`}>
-            {status?.text ?? (pending ? 'Guardando…' : '')}
+          {/* Dos elementos distintos: cambiar el `role` de uno solo no se anuncia de forma fiable. */}
+          <p role="status" className="min-h-5 font-mono text-sm text-muted">
+            {status?.ok === false ? '' : (status?.text ?? (pending ? 'Guardando…' : ''))}
           </p>
+          {status?.ok === false && (
+            <p role="alert" className="font-mono text-sm text-accent">
+              {status.text}
+            </p>
+          )}
         </div>
       </div>
       <PreviewFrame key={saves} path={previewPath} />

@@ -11,6 +11,7 @@ const MESSAGES: Record<TranslateError, string> = {
   unavailable: UNAVAILABLE_TEXT,
   empty: 'Escribe primero el texto en español.',
   'too-long': 'El texto supera los 5000 caracteres.',
+  session: 'Tu sesión caducó. Vuelve a entrar e inténtalo de nuevo.',
   failed: 'No se pudo traducir. Inténtalo de nuevo o escríbelo a mano.',
 }
 
