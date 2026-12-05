@@ -40,6 +40,22 @@ export async function requireAdmin(request?: Request): Promise<{ userId: string 
   return { userId: data.user.id }
 }
 
+/**
+ * ¿La petición actual trae una sesión de admin verificada? (getUser + is_admin, sin Origin:
+ * es para lecturas). Cualquier fallo cuenta como "no": quien llama cae a lo publicado.
+ */
+export async function isAdminSession(): Promise<boolean> {
+  try {
+    const supabase = await createSupabaseServerClient()
+    const { data, error } = await supabase.auth.getUser()
+    if (error || !data.user) return false
+    const { data: isAdmin, error: rpcError } = await supabase.rpc('is_admin')
+    return !rpcError && isAdmin === true
+  } catch {
+    return false
+  }
+}
+
 export type AdminActionAuth =
   | { ok: true; userId: string; db: SupabaseClient }
   | { ok: false; error: 'unauthorized' | 'forbidden' }

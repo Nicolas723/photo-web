@@ -19,7 +19,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Promise<Metadata> {
   const { lang } = await params
-  const settings = await getContentSource().getSettings()
+  const settings = await (await getContentSource()).getSettings()
   return {
     title: { default: settings.siteName, template: `%s — ${settings.siteName}` },
     description: t(settings.footer.tagline, isLocale(lang) ? lang : 'es'),
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Prom
 export default async function LangLayout({ children, params }: LayoutProps<'/[lang]'>) {
   const { lang } = await params
   if (!isLocale(lang)) notFound()
-  const source = getContentSource()
+  const source = await getContentSource()
   const [theme, settings] = await Promise.all([source.getTheme(), source.getSettings()])
 
   return (

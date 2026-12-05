@@ -18,7 +18,7 @@ export default async function WorkPage({ params }: PageProps<'/[lang]/trabajo'>)
   const { lang } = await params
   const locale = isLocale(lang) ? lang : 'es'
   const c = COPY[locale]
-  const projects = await getContentSource().getProjects()
+  const projects = await (await getContentSource()).getProjects()
   return (
     <main>
       <Scene name="grafito" className="pb-24 pt-36">

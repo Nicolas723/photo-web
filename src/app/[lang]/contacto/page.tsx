@@ -8,14 +8,14 @@ import { submitContact } from './actions'
 
 export async function generateMetadata({ params }: PageProps<'/[lang]/contacto'>): Promise<Metadata> {
   const { lang } = await params
-  const page = await getContentSource().getContactPage()
+  const page = await (await getContentSource()).getContactPage()
   return { title: t(page.title, isLocale(lang) ? lang : 'es') }
 }
 
 export default async function ContactPageRoute({ params }: PageProps<'/[lang]/contacto'>) {
   const { lang } = await params
   const locale = isLocale(lang) ? lang : 'es'
-  const source = getContentSource()
+  const source = await getContentSource()
   const [page, settings] = await Promise.all([source.getContactPage(), source.getSettings()])
   return (
     <main>

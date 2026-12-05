@@ -94,22 +94,30 @@ const photo = z.object({
 })
 const base = { id: z.string().min(1), scene }
 
-const sectionSchema = z.discriminatedUnion('type', [
-  z.object({
-    ...base,
-    type: z.literal('hero'),
-    style: z.enum(['image', 'video', 'collage', 'text', 'marquee']),
-    title: lt,
-    kicker: lt,
-    photos: z.array(photo),
-    video: z.object({ src: z.string(), poster: photo }).optional(),
-  }),
-  z.object({ ...base, type: z.literal('featured'), title: lt, layout: z.enum(['strip', 'grid']), projectSlugs: z.array(z.string()) }),
-  z.object({ ...base, type: z.literal('manifesto'), text: lt, label: lt }),
-  z.object({ ...base, type: z.literal('marquee'), items: z.array(lt).min(1) }),
-  z.object({ ...base, type: z.literal('textImage'), title: lt, body: lt, photo, side: z.enum(['left', 'right']) }),
-  z.object({ ...base, type: z.literal('cta'), title: lt, label: lt }),
-])
+/**
+ * Esquema de sección con el tipo de foto dado: `photo` (ya resuelta) para el sitio, o la referencia
+ * guardada (`photoRefSchema`, en mappers) para validar el JSON antes de escribirlo.
+ */
+export function sectionSchemaWith<P extends z.ZodType>(photo: P) {
+  return z.discriminatedUnion('type', [
+    z.object({
+      ...base,
+      type: z.literal('hero'),
+      style: z.enum(['image', 'video', 'collage', 'text', 'marquee']),
+      title: lt,
+      kicker: lt,
+      photos: z.array(photo),
+      video: z.object({ src: z.string(), poster: photo }).optional(),
+    }),
+    z.object({ ...base, type: z.literal('featured'), title: lt, layout: z.enum(['strip', 'grid']), projectSlugs: z.array(z.string()) }),
+    z.object({ ...base, type: z.literal('manifesto'), text: lt, label: lt }),
+    z.object({ ...base, type: z.literal('marquee'), items: z.array(lt).min(1) }),
+    z.object({ ...base, type: z.literal('textImage'), title: lt, body: lt, photo, side: z.enum(['left', 'right']) }),
+    z.object({ ...base, type: z.literal('cta'), title: lt, label: lt }),
+  ])
+}
+
+const sectionSchema = sectionSchemaWith(photo)
 
 export type HomeSection = z.infer<typeof sectionSchema> & { photos?: Photo[] }
 export type HomeSectionOf<T extends HomeSection['type']> = Extract<HomeSection, { type: T }>

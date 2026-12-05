@@ -5,7 +5,7 @@ import { NextProject } from '@/components/project/NextProject'
 import { ProjectCredits } from '@/components/project/ProjectCredits'
 import { ProjectHeader } from '@/components/project/ProjectHeader'
 import { Scene } from '@/components/theme/Scene'
-import { getContentSource } from '@/content/source'
+import { getContentSource, getPublishedSource } from '@/content/source'
 import { isLocale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
 
@@ -13,7 +13,8 @@ import { t } from '@/i18n/localize'
 const PLACEHOLDER_SLUG = '__placeholder__'
 
 export async function generateStaticParams() {
-  const projects = await getContentSource().getProjects()
+  // Corre en el build, sin petición: siempre lo publicado (draftMode() no está disponible aquí).
+  const projects = await getPublishedSource().getProjects()
   if (projects.length === 0) return [{ slug: PLACEHOLDER_SLUG }]
   return projects.map((p) => ({ slug: p.slug }))
 }
@@ -21,7 +22,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<'/[lang]/trabajo/[slug]'>): Promise<Metadata> {
   const { lang, slug } = await params
   const locale = isLocale(lang) ? lang : 'es'
-  const project = await getContentSource().getProject(slug)
+  const project = await (await getContentSource()).getProject(slug)
   if (!project) return {}
   return { title: t(project.title, locale), description: t(project.summary, locale) }
 }
@@ -30,7 +31,7 @@ export default async function ProjectPage({ params }: PageProps<'/[lang]/trabajo
   const { lang, slug } = await params
   if (slug === PLACEHOLDER_SLUG) notFound()
   const locale = isLocale(lang) ? lang : 'es'
-  const source = getContentSource()
+  const source = await getContentSource()
   const [project, projects] = await Promise.all([source.getProject(slug), source.getProjects()])
   if (!project) notFound()
 

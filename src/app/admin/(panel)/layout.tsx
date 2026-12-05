@@ -1,11 +1,26 @@
 import { Suspense } from 'react'
 import { PanelNav } from '@/components/admin/PanelNav'
+import { PublishBar } from '@/components/admin/PublishBar'
+import { getAdminDb } from '@/server/admin/dal'
+import { hasPendingDrafts } from '@/server/admin/drafts'
 import { getAdminOrRedirect } from '@/server/session'
 import { signOut } from '../login/actions'
 
 async function Guard({ children }: { children: React.ReactNode }) {
   await getAdminOrRedirect()
   return <>{children}</>
+}
+
+/** Barra "Hay cambios sin publicar": lee los borradores con el cliente admin vía el DAL. */
+async function PendingDrafts() {
+  const { db } = await getAdminDb()
+  let pending = false
+  try {
+    pending = await hasPendingDrafts(db)
+  } catch (e) {
+    console.error('[admin] no se pudieron leer los borradores', e instanceof Error ? e.message : e)
+  }
+  return <PublishBar pending={pending} />
 }
 
 // Barra superior en móvil, lateral desde md. El Guard solo evita pintar el marco a quien no es admin:
@@ -29,7 +44,10 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           <PanelNav />
         </Suspense>
       </aside>
-      <main className="p-4 md:p-10">
+      <main className="p-4 pb-24 md:p-10 md:pb-24">
+        <Suspense fallback={null}>
+          <PendingDrafts />
+        </Suspense>
         <Suspense>
           <Guard>{children}</Guard>
         </Suspense>

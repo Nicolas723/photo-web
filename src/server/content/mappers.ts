@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { LOCALES } from '@/i18n/config'
 import type { LocalizedText } from '@/i18n/localize'
-import { parseHomeSections, type AboutPage, type ContactPage, type Exif, type HomeSection, type Photo, type Project } from '@/content/model'
+import { parseHomeSections, sectionSchemaWith, type AboutPage, type ContactPage, type Exif, type HomeSection, type Photo, type Project } from '@/content/model'
 import { seedSettings } from '@/content/seed'
 import { seedAboutPage, seedContactPage } from '@/content/seed-pages'
 import type { SiteSettings } from '@/content/types'
@@ -69,6 +69,17 @@ const social = z.array(z.object({ label: z.string(), url: z.string() }))
 export const photoRefSchema = z.object({ photoId: z.string().min(1), alt: lt })
 export type PhotoRef = z.infer<typeof photoRefSchema>
 
+// Esquemas por campo: los usan la lectura tolerante (withDefaults) y la validación estricta del borrador.
+const settingsFields = { siteName: z.string().min(1), enabledLocales: locales, nav, footer, social }
+const aboutTextFields = { scene, title: lt, intro: lt, body: z.array(lt), facts: z.array(z.object({ label: lt, value: lt })) }
+const contactFields = { scene, title: lt, intro: lt, projectTypes: z.array(lt) }
+
+/** Formas guardadas en `site_settings` (publicadas y `*_draft`): lo que se valida antes de escribir. */
+export const storedSettingsSchema = z.object(settingsFields)
+export const storedAboutSchema = z.object({ ...aboutTextFields, portrait: photoRefSchema.optional() })
+export const storedContactSchema = z.object(contactFields)
+export const storedHomeSchema = z.array(sectionSchemaWith(photoRefSchema))
+
 /**
  * Cada campo de `raw` se valida con su esquema; si falta o es inválido se usa el valor de la semilla
  * y se avisa una vez por campo (solo el nombre, nunca el valor).
@@ -93,7 +104,7 @@ export function toSettings(row: PublicSettingsRow): SiteSettings {
   return withDefaults<SiteSettings>(
     'settings',
     row.settings,
-    { siteName: z.string().min(1), enabledLocales: locales, nav, footer, social } as never,
+    settingsFields as never,
     seedSettings,
   )
 }
@@ -108,7 +119,7 @@ export function toAbout(raw: unknown, photos: Map<string, PublicPhotoRow> = new 
   const about = withDefaults<Omit<AboutPage, 'portrait'>>(
     'about',
     raw,
-    { scene, title: lt, intro: lt, body: z.array(lt), facts: z.array(z.object({ label: lt, value: lt })) } as never,
+    aboutTextFields as never,
     seedTexts,
   )
   const ref = photoRefSchema.safeParse(isRaw(raw) ? raw.portrait : undefined)
@@ -124,7 +135,7 @@ export function toContact(raw: unknown): ContactPage {
   return withDefaults<ContactPage>(
     'contact',
     raw,
-    { scene, title: lt, intro: lt, projectTypes: z.array(lt) } as never,
+    contactFields as never,
     seedContactPage,
   )
 }
