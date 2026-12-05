@@ -11,6 +11,7 @@ import { VIEW_IDS } from '@/content/model'
 import { galleryState, getGalleryByToken, requireGalleryAccess } from '@/server/galleries/access'
 import { galleryPreviewKey, GALLERY_PREVIEW_WIDTHS } from '@/server/media/keys'
 import { presignView } from '@/server/r2'
+import { getServerEnv } from '@/server/env'
 import { createSupabaseAdminClient } from '@/server/supabase'
 import { enterGallery } from './actions'
 
@@ -60,6 +61,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
     <>
             <PrivateGallery
         token={token}
+        zipHost={zipHost()}
         clientName={row.client_name}
         photos={photos}
         downloadable={downloadable}
@@ -70,6 +72,12 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
       />
     </>
   )
+}
+
+/** Host del endpoint S3 de R2: el service worker del ZIP solo descarga de él. */
+function zipHost(): string {
+  const id = getServerEnv()?.r2.accountId
+  return id ? `${id}.r2.cloudflarestorage.com` : ''
 }
 
 type PhotoRow = { position: number; photos: { id: string; width: number | null; height: number | null; blur_data_url: string | null; status: string; has_full_jpg: boolean } | null }

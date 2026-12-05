@@ -10,7 +10,17 @@ export const SW_SCOPE = '/g/'
 export const BLOB_LIMIT_BYTES = 300 * 1024 * 1024
 
 export type ZipFile = { name: string; url: string }
-export type ZipJob = { id: string; name: string; files: ZipFile[] }
+/** `host`: host del endpoint S3 de R2 que da el servidor; el service worker solo descarga de él. */
+export type ZipJob = { id: string; name: string; host: string; files: ZipFile[] }
+
+export const ZIP_MAX_FILES = 500
+export const ZIP_MAX_NAME = 120
+export const R2_HOST_SUFFIX = '.r2.cloudflarestorage.com'
+/** Sin primer avance en 15 s, o sin bytes durante 60 s, la descarga se da por colgada. */
+export const ZIP_FIRST_PROGRESS_MS = 15_000
+export const ZIP_STALL_MS = 60_000
+/** Un trabajo que nadie descarga se descarta pasado este tiempo. */
+export const ZIP_JOB_TTL_MS = 10 * 60_000
 
 /** Mensajes página → service worker. */
 export type ToSw = { type: 'job'; job: ZipJob } | { type: 'cancel'; id: string }
@@ -85,4 +95,30 @@ export function pickZipStrategy(env: { serviceWorker: boolean; filePicker: boole
   if (env.serviceWorker) return 'sw'
   if (env.filePicker) return 'picker'
   return 'blob'
+}
+
+/**
+ * Valida un trabajo recibido por mensaje (el service worker no se fía de la página): id, nombre ≤ 120,
+ * 1..500 archivos y toda URL `https:` del host R2 indicado, que además debe acabar en `.r2.cloudflarestorage.com`.
+ */
+export function validateZipJob(raw: unknown): ZipJob | null {
+  if (!raw || typeof raw !== 'object') return null
+  const j = raw as Partial<ZipJob>
+  if (typeof j.id !== 'string' || !ID_RE.test(j.id)) return null
+  if (typeof j.name !== 'string' || j.name.length === 0 || j.name.length > ZIP_MAX_NAME) return null
+  if (typeof j.host !== 'string' || !j.host.endsWith(R2_HOST_SUFFIX) || j.host.length === R2_HOST_SUFFIX.length) return null
+  if (!Array.isArray(j.files) || j.files.length === 0 || j.files.length > ZIP_MAX_FILES) return null
+  const files: ZipFile[] = []
+  for (const f of j.files as Partial<ZipFile>[]) {
+    if (!f || typeof f.name !== 'string' || typeof f.url !== 'string') return null
+    let u: URL
+    try {
+      u = new URL(f.url)
+    } catch {
+      return null
+    }
+    if (u.protocol !== 'https:' || u.host !== j.host) return null
+    files.push({ name: f.name, url: f.url })
+  }
+  return { id: j.id, name: j.name, host: j.host, files }
 }

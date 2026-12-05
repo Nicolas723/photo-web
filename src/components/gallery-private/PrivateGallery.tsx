@@ -9,6 +9,8 @@ import { DownloadPanel, type DownloadablePhoto } from './DownloadPanel'
 
 type Props = {
   token: string
+  /** Host del endpoint S3 de R2 para el ZIP. */
+  zipHost: string
   clientName: string
   photos: Photo[]
   /** Por foto: si existe el derivado `full` (para ofrecer solo formatos disponibles). */
@@ -26,7 +28,7 @@ const TEXT = {
 } as const
 
 /** Galería del cliente: reutiliza la `Gallery` pública con fuentes WebP firmadas y descargas. */
-export function PrivateGallery({ token, clientName, photos, downloadable, downloadFormats, locale, defaultView, enabledViews }: Props) {
+export function PrivateGallery({ token, zipHost, clientName, photos, downloadable, downloadFormats, locale, defaultView, enabledViews }: Props) {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const canDownload = downloadFormats.length > 0
@@ -47,7 +49,7 @@ export function PrivateGallery({ token, clientName, photos, downloadable, downlo
     [canDownload, selecting, selected],
   )
   const tx = TEXT[locale]
-  const common = { token, locale, allowed: downloadFormats, photos: downloadable }
+  const common = { token, zipHost, locale, allowed: downloadFormats, photos: downloadable }
 
   return (
     <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-4 py-10 sm:px-8">

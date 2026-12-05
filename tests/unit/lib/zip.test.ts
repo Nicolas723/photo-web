@@ -6,6 +6,7 @@ import {
   planZipFiles,
   sanitizeEntryName,
   signedTtl,
+  validateZipJob,
   zipFileName,
 } from '@/lib/gallery/zip'
 
@@ -62,5 +63,39 @@ describe('TTL y estrategia', () => {
     expect(pickZipStrategy({ serviceWorker: true, filePicker: true })).toBe('sw')
     expect(pickZipStrategy({ serviceWorker: false, filePicker: true })).toBe('picker')
     expect(pickZipStrategy({ serviceWorker: false, filePicker: false })).toBe('blob')
+  })
+})
+
+describe('validateZipJob', () => {
+  const host = 'acc.r2.cloudflarestorage.com'
+  const job = (over: Record<string, unknown> = {}) => ({
+    id: 'abc12345-def',
+    name: 'galeria-2026-12-05.zip',
+    host,
+    files: [{ name: '001-a.jpg', url: `https://${host}/media-private/d/x/web.jpg?X-Amz=1` }],
+    ...over,
+  })
+  it('acepta un trabajo bien formado', () => {
+    expect(validateZipJob(job())).toEqual(job())
+  })
+  it('rechaza URLs que no son https del host R2', () => {
+    expect(validateZipJob(job({ files: [{ name: 'a', url: `http://${host}/x` }] }))).toBeNull()
+    expect(validateZipJob(job({ files: [{ name: 'a', url: 'https://evil.example/x' }] }))).toBeNull()
+    expect(validateZipJob(job({ files: [{ name: 'a', url: `https://${host}.evil.example/x` }] }))).toBeNull()
+    expect(validateZipJob(job({ files: [{ name: 'a', url: 'no es url' }] }))).toBeNull()
+  })
+  it('el host indicado debe acabar en .r2.cloudflarestorage.com', () => {
+    const evil = 'evil.example'
+    expect(validateZipJob(job({ host: evil, files: [{ name: 'a', url: `https://${evil}/x` }] }))).toBeNull()
+    expect(validateZipJob(job({ host: '.r2.cloudflarestorage.com' }))).toBeNull()
+  })
+  it('límites de archivos, nombre e id', () => {
+    const f = { name: 'a', url: `https://${host}/x` }
+    expect(validateZipJob(job({ files: Array(500).fill(f) }))).not.toBeNull()
+    expect(validateZipJob(job({ files: Array(501).fill(f) }))).toBeNull()
+    expect(validateZipJob(job({ files: [] }))).toBeNull()
+    expect(validateZipJob(job({ name: 'a'.repeat(121) }))).toBeNull()
+    expect(validateZipJob(job({ id: '../x' }))).toBeNull()
+    expect(validateZipJob(null)).toBeNull()
   })
 })

@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import type { Locale } from '@/i18n/config'
 import { offeredFormats, type DownloadFormat } from '@/lib/gallery/formats'
-import { downloadZipInBrowser, saveUrl, zipStrategy, ZipError, type ZipProgress } from '@/lib/gallery/zip-client'
+import { downloadZipInBrowser, saveUrl, startSavePicker, zipStrategy, ZipError, type ZipProgress } from '@/lib/gallery/zip-client'
 import { BLOB_LIMIT_BYTES, zipFileName } from '@/lib/gallery/zip'
 
 export type DownloadablePhoto = { id: string; hasFull: boolean }
@@ -28,6 +28,7 @@ const TEXT = {
     warnBlob: `Tu navegador no permite descargas en streaming: el ZIP se arma en memoria y solo funciona por debajo de ${BLOB_LIMIT_BYTES / 1024 / 1024} MB.`,
     tooLarge: 'El ZIP supera el límite de este navegador. Descarga menos fotos a la vez o usa otro navegador.',
     failed: 'No se pudo completar la descarga. Inténtalo de nuevo.',
+    timeout: 'La descarga se quedó sin respuesta. Inténtalo de nuevo.',
     cancelled: 'Descarga cancelada.',
     noneSelected: 'Elige al menos una foto.',
   },
@@ -48,6 +49,7 @@ const TEXT = {
     warnBlob: `Your browser can't stream downloads: the ZIP is built in memory and only works below ${BLOB_LIMIT_BYTES / 1024 / 1024} MB.`,
     tooLarge: "The ZIP exceeds this browser's limit. Download fewer photos at a time or use another browser.",
     failed: 'The download could not be completed. Please try again.',
+    timeout: 'The download stopped responding. Please try again.',
     cancelled: 'Download cancelled.',
     noneSelected: 'Choose at least one photo.',
   },
@@ -63,10 +65,12 @@ type Props = {
   selectedIds?: string[]
   mode?: 'bar' | 'single'
   photoId?: string
+  /** Host del endpoint S3 de R2 (lo da el servidor): el service worker del ZIP solo acepta URLs de ese host. */
+  zipHost: string
 }
 
 /** Descarga de fotos: formato (radios) y alcance (esta foto, selección o todas). Una foto → enlace directo; varias → ZIP. */
-export function DownloadPanel({ token, locale, allowed, photos, selectedIds = [], mode = 'bar', photoId }: Props) {
+export function DownloadPanel({ token, locale, allowed, photos, selectedIds = [], mode = 'bar', photoId, zipHost }: Props) {
   const tx = TEXT[locale]
   const uid = useId()
   const single = mode === 'single'
@@ -87,6 +91,9 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
 
   const run = async () => {
     if (!current || chosen.length === 0) return
+    // El selector de archivos exige activación de usuario: se abre aquí, antes de cualquier await.
+    const zipName = zipFileName(new Date())
+    const picked = chosen.length > 1 ? startSavePicker(zipName) : undefined
     setBusy(true)
     setMessage(null)
     setProgress(null)
@@ -104,7 +111,7 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
       if (files.length === 1) {
         saveUrl(files[0].url, files[0].name)
       } else {
-        await downloadZipInBrowser({ files, name: zipFileName(new Date()), signal: ctl.signal, onProgress: setProgress })
+        await downloadZipInBrowser({ files, name: zipName, host: zipHost, signal: ctl.signal, onProgress: setProgress, picked })
       }
     } catch (e) {
       const code = e instanceof ZipError ? e.code : ctl.signal.aborted ? 'cancelled' : 'failed'
