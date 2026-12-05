@@ -63,7 +63,8 @@ test.describe('admin: login y protección', () => {
   test('admin entra, ve el panel y sale', async ({ page }) => {
     await fill(page, adminUser)
     await expect(page).toHaveURL(/\/admin$/)
-    await expect(page.getByText('Panel — llega en la Fase 4')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Panel' }).getByRole('link', { name: 'Resumen' })).toHaveAttribute('aria-current', 'page')
     await page.getByRole('button', { name: 'Salir' }).click()
     await expect(page).toHaveURL(/\/admin\/login/)
   })

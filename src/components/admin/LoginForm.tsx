@@ -13,6 +13,7 @@ const COPY = {
     invalid: 'Email o contraseña incorrectos.',
     forbidden: 'Esta cuenta no tiene acceso al panel.',
     rate: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
+    unavailable: 'El servicio no está disponible. Intenta en unos minutos.',
   },
 } as const
 

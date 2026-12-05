@@ -4,7 +4,7 @@ import { createSupabaseAdminClient } from '@/server/supabase'
 import { requestUpload, validateUploadRequest } from '@/server/media/upload'
 
 export async function POST(request: Request) {
-  const admin = await requireAdmin()
+  const admin = await requireAdmin(request)
   if (admin instanceof Response) return admin
 
   let body: unknown

@@ -6,7 +6,7 @@ import { safeAdminNext } from '@/lib/admin/safe-next'
 import { createSupabaseServerClient } from '@/server/supabase'
 import { hasBackend } from '@/server/env'
 
-export type LoginState = { error: 'invalid' | 'forbidden' | 'rate' } | null
+export type LoginState = { error: 'invalid' | 'forbidden' | 'rate' | 'unavailable' } | null
 
 const credentials = z.object({ email: z.string().trim().pipe(z.email()), password: z.string().min(1) })
 
@@ -16,7 +16,11 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 
   const supabase = await createSupabaseServerClient()
   const { error } = await supabase.auth.signInWithPassword(parsed.data)
-  if (error) return { error: error.status === 429 ? 'rate' : 'invalid' }
+  if (error) {
+    // 5xx o sin respuesta (status 0/ausente): el servicio falla, no las credenciales.
+    if (!error.status || error.status >= 500) return { error: 'unavailable' }
+    return { error: error.status === 429 ? 'rate' : 'invalid' }
+  }
 
   const { data: isAdmin, error: rpcError } = await supabase.rpc('is_admin')
   if (rpcError || isAdmin !== true) {

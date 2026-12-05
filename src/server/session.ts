@@ -13,13 +13,20 @@ export async function updateAdminSession(request: NextRequest): Promise<NextResp
   const env = getServerEnv()
   if (!env) return NextResponse.next({ request })
   let response = NextResponse.next({ request })
+  // Cabeceras de caché que Supabase pide junto a las cookies; deben llegar a TODAS las respuestas.
+  let sessionHeaders: Record<string, string> = {}
+  const applyHeaders = (res: NextResponse) => {
+    for (const [k, v] of Object.entries(sessionHeaders)) res.headers.set(k, v)
+  }
   const supabase = createServerClient(env.supabaseUrl, env.supabasePublishableKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll(list) {
+      setAll(list, headers) {
+        sessionHeaders = { ...sessionHeaders, ...headers }
         for (const { name, value } of list) request.cookies.set(name, value)
         response = NextResponse.next({ request })
         for (const { name, value, options } of list) response.cookies.set(name, value, options)
+        applyHeaders(response)
       },
     },
   })
@@ -35,6 +42,7 @@ export async function updateAdminSession(request: NextRequest): Promise<NextResp
     const res = NextResponse.redirect(url, 307)
     // Conserva las cookies refrescadas.
     for (const c of response.cookies.getAll()) res.cookies.set(c)
+    applyHeaders(res)
     return res
   }
   if (!data.user && !isLogin) return redirectTo('/admin/login', `?next=${encodeURIComponent(pathname + search)}`)

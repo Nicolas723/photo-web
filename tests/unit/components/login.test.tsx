@@ -17,6 +17,11 @@ it('LoginForm muestra los avisos forbidden y rate', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Demasiados intentos. Espera unos minutos e inténtalo de nuevo.')
 })
 
+it('LoginForm muestra el aviso unavailable', () => {
+  render(<LoginFormView {...base} state={{ error: 'unavailable' }} />)
+  expect(screen.getByRole('alert')).toHaveTextContent('El servicio no está disponible. Intenta en unos minutos.')
+})
+
 it('LoginForm: etiquetas visibles, next oculto y pending deshabilita el botón', () => {
   render(<LoginFormView {...base} next="/admin/x" pending state={null} />)
   expect(screen.getByLabelText('Email')).toBeInTheDocument()

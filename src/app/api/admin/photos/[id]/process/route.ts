@@ -6,8 +6,8 @@ import { createSupabaseAdminClient } from '@/server/supabase'
 // Una foto por invocación; el procesado con sharp puede tardar.
 export const maxDuration = 300
 
-export async function POST(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const admin = await requireAdmin()
+export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
+  const admin = await requireAdmin(request)
   if (admin instanceof Response) return admin
 
   const { id } = await ctx.params
