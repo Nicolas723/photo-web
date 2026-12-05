@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { TransitionLink as Link } from '@/components/motion/TransitionLink'
 import type { SiteSettings } from '@/content/types'
 import type { Locale } from '@/i18n/config'
 import { localePath, t } from '@/i18n/localize'

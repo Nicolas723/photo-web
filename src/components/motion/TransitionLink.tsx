@@ -1,0 +1,29 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import type { ComponentProps, MouseEvent } from 'react'
+import { useCurtain } from './Curtain'
+
+type Props = Omit<ComponentProps<typeof Link>, 'href'> & { href: string }
+
+const isModified = (e: MouseEvent) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0
+
+/** Enlace interno que cubre con la cortina antes de navegar. Si llegan varios clics, gana el último. */
+export function TransitionLink({ href, onClick, target, ...rest }: Props) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const curtain = useCurtain()
+
+  const handleClick = async (e: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(e)
+    if (e.defaultPrevented || isModified(e) || (target && target !== '_self') || href === pathname) return
+    e.preventDefault()
+    const id = curtain.beginNavigation()
+    await curtain.cover()
+    if (!curtain.isCurrentNavigation(id)) return
+    router.push(href)
+  }
+
+  return <Link href={href} target={target} onClick={handleClick} {...rest} />
+}

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { TransitionLink as Link } from '@/components/motion/TransitionLink'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { SiteSettings } from '@/content/types'
 import type { Locale } from '@/i18n/config'

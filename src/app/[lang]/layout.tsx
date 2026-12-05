@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation'
 import '../globals.css'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { SiteHeader } from '@/components/layout/SiteHeader'
+import { CurtainProvider } from '@/components/motion/Curtain'
+import { MotionProvider } from '@/components/motion/MotionProvider'
+import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
 import { getContentSource } from '@/content/source'
 import { LOCALES, isLocale } from '@/i18n/config'
@@ -29,9 +32,14 @@ export default async function LangLayout({ children, params }: LayoutProps<'/[la
         <ThemeStyle tokens={theme} />
       </head>
       <body data-scene="grafito" className="relative min-h-dvh">
-        <SiteHeader settings={settings} locale={lang} />
-        {children}
-        <SiteFooter settings={settings} locale={lang} />
+        <MotionProvider intensity={theme.motion.intensity}>
+          <CurtainProvider>
+            <SmoothScroll />
+            <SiteHeader settings={settings} locale={lang} />
+            {children}
+            <SiteFooter settings={settings} locale={lang} />
+          </CurtainProvider>
+        </MotionProvider>
       </body>
     </html>
   )

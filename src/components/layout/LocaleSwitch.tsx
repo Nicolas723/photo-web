@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { TransitionLink as Link } from '@/components/motion/TransitionLink'
 import { usePathname } from 'next/navigation'
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/config'
 import { localePath } from '@/i18n/localize'
