@@ -15,6 +15,7 @@ export async function listPickerPhotos(db: SupabaseClient): Promise<PickerPhoto[
     .from('project_photos')
     .select('photo_id, position, alt, photos!inner(status, original_name, created_at), projects!inner(id, title, sort_order)')
     .eq('photos.status', 'ready')
+    .eq('photos.kind', 'portfolio')
     .order('position')
   if (error) throw new Error('No se pudieron leer las fotos')
   type Row = {

@@ -18,6 +18,8 @@ export interface PhotoRow {
   has_full_jpg: boolean
   stored_bytes: number
   status: PhotoStatus
+  /** 'portfolio' (sitio público) o 'gallery' (galería privada de un cliente). */
+  kind: 'portfolio' | 'gallery'
   error: string | null
   created_at: string | null
   processed_at: string | null

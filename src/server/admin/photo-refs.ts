@@ -7,24 +7,25 @@ export type PhotoRefs = {
   projectIds: string[]
   /** Proyectos (distintos del exceptuado) que la tienen como portada. */
   coverOf: string[]
+  /** Galerías privadas (distintas de la exceptuada) que incluyen la foto. */
+  galleryIds: string[]
   /** El id aparece en `home`, `about`, `home_draft` o `about_draft`. */
   inSettings: boolean
   used: boolean
 }
 
-export type RefOptions = { exceptProjectId?: string }
+export type RefOptions = { exceptProjectId?: string; exceptGalleryId?: string }
 
 /**
- * Referencias de cada foto, en tres consultas para todo el lote.
+ * Referencias de cada foto, en cuatro consultas para todo el lote.
  *
- * Cubre: enlaces `project_photos`, `projects.cover_photo_id` y los JSON de `site_settings`
+ * Cubre: enlaces `project_photos`, `gallery_photos`, `projects.cover_photo_id` y los JSON de `site_settings`
  * (inicio y sobre mí, publicados y en borrador). La búsqueda en JSON es conservadora: el id en
  * cualquier parte cuenta como uso.
- * TODO(fase 5): añadir aquí las galerías privadas (cualquier foto enlazada a una galería cuenta como uso).
  */
 export async function photoReferencesFor(db: SupabaseClient, photoIds: string[], opts: RefOptions = {}): Promise<Map<string, PhotoRefs>> {
   const ids = [...new Set(photoIds)]
-  const out = new Map<string, PhotoRefs>(ids.map((id) => [id, { projectIds: [], coverOf: [], inSettings: false, used: false }]))
+  const out = new Map<string, PhotoRefs>(ids.map((id) => [id, { projectIds: [], coverOf: [], galleryIds: [], inSettings: false, used: false }]))
   if (ids.length === 0) return out
   let links = db.from('project_photos').select('project_id, photo_id').in('photo_id', ids)
   let covers = db.from('projects').select('id, cover_photo_id').in('cover_photo_id', ids)
@@ -32,14 +33,17 @@ export async function photoReferencesFor(db: SupabaseClient, photoIds: string[],
     links = links.neq('project_id', opts.exceptProjectId)
     covers = covers.neq('id', opts.exceptProjectId)
   }
-  const [l, c, s] = await Promise.all([links, covers, db.from('site_settings').select('home, about, home_draft, about_draft').eq('id', 1).maybeSingle()])
-  if (l.error || c.error || s.error) throw new Error('No se pudo comprobar el uso de las fotos')
+  let galleries = db.from('gallery_photos').select('gallery_id, photo_id').in('photo_id', ids)
+  if (opts.exceptGalleryId) galleries = galleries.neq('gallery_id', opts.exceptGalleryId)
+  const [l, c, g, s] = await Promise.all([links, covers, galleries, db.from('site_settings').select('home, about, home_draft, about_draft').eq('id', 1).maybeSingle()])
+  if (l.error || c.error || g.error || s.error) throw new Error('No se pudo comprobar el uso de las fotos')
   for (const r of (l.data ?? []) as { project_id: string; photo_id: string }[]) out.get(r.photo_id)?.projectIds.push(r.project_id)
   for (const r of (c.data ?? []) as { id: string; cover_photo_id: string }[]) out.get(r.cover_photo_id)?.coverOf.push(r.id)
+  for (const r of (g.data ?? []) as { gallery_id: string; photo_id: string }[]) out.get(r.photo_id)?.galleryIds.push(r.gallery_id)
   const json = JSON.stringify(s.data ?? {})
   for (const [id, refs] of out) {
     refs.inSettings = json.includes(id)
-    refs.used = refs.projectIds.length > 0 || refs.coverOf.length > 0 || refs.inSettings
+    refs.used = refs.projectIds.length > 0 || refs.coverOf.length > 0 || refs.galleryIds.length > 0 || refs.inSettings
   }
   return out
 }

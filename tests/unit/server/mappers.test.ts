@@ -18,6 +18,7 @@ function photoRow(over: Partial<PhotoRow> = {}): PhotoRow {
     has_full_jpg: false,
     stored_bytes: 0,
     status: 'ready',
+    kind: 'portfolio',
     error: null,
     created_at: null,
     processed_at: null,

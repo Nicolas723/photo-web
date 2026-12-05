@@ -32,6 +32,7 @@ export async function listProjectPhotos(db: SupabaseClient, projectId: string): 
       .from('project_photos')
       .select('photo_id, position, alt, photos!inner(status, width, height, original_name)')
       .eq('project_id', projectId)
+      .eq('photos.kind', 'portfolio')
       .order('position'),
     db.from('projects').select('cover_photo_id').eq('id', projectId).maybeSingle(),
   ])

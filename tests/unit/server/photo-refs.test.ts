@@ -41,7 +41,7 @@ function fakeDb(w: World) {
 describe('photoReferences', () => {
   it('foto sin referencias → no usada', async () => {
     const { db } = fakeDb({ links: [], covers: [], settings: { home: [], about: {} } })
-    expect(await photoReferences(db, P1)).toEqual({ projectIds: [], coverOf: [], inSettings: false, used: false })
+    expect(await photoReferences(db, P1)).toEqual({ projectIds: [], coverOf: [], galleryIds: [], inSettings: false, used: false })
   })
   it('enlaces de otros proyectos y portadas cuentan; el proyecto exceptuado no', async () => {
     const w: World = { links: [{ project_id: PROJ, photo_id: P1 }], covers: [{ id: PROJ, cover_photo_id: P1 }], settings: {} }

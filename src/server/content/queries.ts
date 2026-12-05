@@ -53,7 +53,7 @@ export async function fetchSettings(db: SupabaseClient, columns: ContentColumns 
 async function readReadyPhotos(db: SupabaseClient, ids: string[]): Promise<Map<string, PublicPhotoRow>> {
   const photos = new Map<string, PublicPhotoRow>()
   if (ids.length === 0) return photos
-  const { data, error } = await db.from('photos').select(PUBLIC_PHOTO_COLUMNS).in('id', ids).eq('status', 'ready')
+  const { data, error } = await db.from('photos').select(PUBLIC_PHOTO_COLUMNS).in('id', ids).eq('status', 'ready').eq('kind', 'portfolio')
   if (error) throw new Error(`No se pudieron leer las fotos: ${error.message}`)
   for (const row of (data ?? []) as unknown as PublicPhotoRow[]) photos.set(row.id, row)
   return photos
@@ -92,7 +92,8 @@ async function loadProjects(db: SupabaseClient, mediaBaseUrl: string, slug?: str
 
   const { data: links, error: linksError } = await db
     .from('project_photos')
-    .select(`project_id, photo_id, position, alt, photo:photos(${PUBLIC_PHOTO_COLUMNS})`)
+    .select(`project_id, photo_id, position, alt, photo:photos!inner(${PUBLIC_PHOTO_COLUMNS})`)
+    .eq('photo.kind', 'portfolio')
     .in('project_id', rows.map((r) => r.id))
   if (linksError) throw new Error(`No se pudieron leer las fotos de los proyectos: ${linksError.message}`)
 
