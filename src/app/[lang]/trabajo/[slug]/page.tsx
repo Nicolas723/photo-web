@@ -9,8 +9,12 @@ import { getContentSource } from '@/content/source'
 import { isLocale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
 
+/** Parámetro de relleno: con Cache Components la lista no puede estar vacía; se resuelve con notFound(). */
+const PLACEHOLDER_SLUG = '__placeholder__'
+
 export async function generateStaticParams() {
   const projects = await getContentSource().getProjects()
+  if (projects.length === 0) return [{ slug: PLACEHOLDER_SLUG }]
   return projects.map((p) => ({ slug: p.slug }))
 }
 
@@ -24,6 +28,7 @@ export async function generateMetadata({ params }: PageProps<'/[lang]/trabajo/[s
 
 export default async function ProjectPage({ params }: PageProps<'/[lang]/trabajo/[slug]'>) {
   const { lang, slug } = await params
+  if (slug === PLACEHOLDER_SLUG) notFound()
   const locale = isLocale(lang) ? lang : 'es'
   const source = getContentSource()
   const [project, projects] = await Promise.all([source.getProject(slug), source.getProjects()])
