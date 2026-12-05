@@ -25,7 +25,9 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
             </button>
           </form>
         </div>
-        <PanelNav />
+        <Suspense fallback={null}>
+          <PanelNav />
+        </Suspense>
       </aside>
       <main className="p-4 md:p-10">
         <Suspense>
