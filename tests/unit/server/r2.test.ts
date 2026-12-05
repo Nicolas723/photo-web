@@ -32,3 +32,22 @@ it('la subida no lleva checksum CRC32 de cuerpo vacío (checksums solo cuando R2
   const params = [...url.searchParams.keys()].map((k) => k.toLowerCase())
   expect(params.some((k) => k.startsWith('x-amz-checksum-') || k === 'x-amz-sdk-checksum-algorithm')).toBe(false)
 })
+
+it('deleteObjects lanza si R2 devuelve errores por clave (sin filtrar claves)', async () => {
+  const { S3Client } = await import('@aws-sdk/client-s3')
+  const { deleteObjects } = await import('@/server/r2')
+  stubEnv(fullEnv())
+  const send = vi
+    .spyOn(S3Client.prototype, 'send')
+    .mockResolvedValue({ Errors: [{ Key: 'secreta/k1', Code: 'AccessDenied' }, { Key: 'secreta/k2', Code: 'InternalError' }] } as never)
+  try {
+    const err = await deleteObjects('private', ['secreta/k1', 'secreta/k2']).catch((e: Error) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toBe('R2 no pudo borrar 2 objeto(s): AccessDenied, InternalError')
+    expect((err as Error).message).not.toContain('secreta')
+    send.mockResolvedValue({} as never)
+    await expect(deleteObjects('private', ['k'])).resolves.toBeUndefined()
+  } finally {
+    send.mockRestore()
+  }
+})

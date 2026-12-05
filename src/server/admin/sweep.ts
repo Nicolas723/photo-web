@@ -2,12 +2,19 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MediaStorage } from '@/server/media/storage'
 
-const ABANDONED_AFTER_MS = 15 * 60_000
+/**
+ * Antigüedad mínima de una fila `pending` para darla por abandonada. La URL firmada de subida
+ * dura 15 min; el margen hasta 30 evita borrar la fila mientras una subida grande sigue en vuelo.
+ */
+export const ABANDONED_AFTER_MS = 30 * 60_000
+const SWEEP_BATCH = 100
 
 /**
- * Borra las filas `pending` con más de 15 minutos (subidas que nunca llegaron a procesarse)
- * y su original en R2. Las `pending` no tienen derivados, así que solo hay que borrar el original.
- * No toca filas en processing, ready ni error. Devuelve cuántas filas borró.
+ * Borra las filas `pending` abandonadas y su original en R2 (las pending no tienen derivados).
+ * Primero se borran las filas con guarda de estado (si `processUpload` la reclamó entre medias ya
+ * no es `pending` y no se toca); después, solo los originales de las filas realmente borradas.
+ * Si R2 falla se registran las claves: como mucho queda un original huérfano, nunca se pierde la fila.
+ * Devuelve cuántas filas borró (hasta 100 por llamada).
  *
  * No registra operaciones de escritura (recordWriteOps): DeleteObjects es de clase A
  * pero el volumen es mínimo.
@@ -20,15 +27,20 @@ export async function sweepAbandonedUploads(
   const cutoff = new Date(now.getTime() - ABANDONED_AFTER_MS).toISOString()
   const { data, error } = await db
     .from('photos')
-    .select('id, original_key')
+    .delete()
     .eq('status', 'pending')
     .lt('created_at', cutoff)
-  if (error) throw new Error(`No se pudieron leer las subidas abandonadas: ${error.message}`)
+    .select('id, original_key')
+    .limit(SWEEP_BATCH)
+  if (error) throw new Error(`No se pudieron borrar las subidas abandonadas: ${error.message}`)
   const rows = (data ?? []) as { id: string; original_key: string }[]
   if (rows.length === 0) return 0
 
-  await storage.delete('private', rows.map((r) => r.original_key))
-  const { error: deleteError } = await db.from('photos').delete().in('id', rows.map((r) => r.id))
-  if (deleteError) throw new Error(`No se pudieron borrar las subidas abandonadas: ${deleteError.message}`)
+  const keys = rows.map((r) => r.original_key)
+  try {
+    await storage.delete('private', keys)
+  } catch (e) {
+    console.error(`[sweep] originales huérfanos en R2: ${keys.join(', ')}`, e instanceof Error ? e.message : e)
+  }
   return rows.length
 }

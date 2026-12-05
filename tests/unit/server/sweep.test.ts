@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { sweepAbandonedUploads } from '@/server/admin/sweep'
+import { ABANDONED_AFTER_MS, sweepAbandonedUploads } from '@/server/admin/sweep'
 import { memoryStorage } from '@/server/media/storage'
 
 const NOW = new Date('2026-12-06T12:00:00Z')
@@ -7,53 +7,71 @@ const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOStri
 
 type Row = { id: string; original_key: string; status: string; created_at: string }
 
-/** Cliente falso con el subconjunto de la API de PostgREST que usa el sweep. */
+/** Cliente falso: aplica los filtros del delete().eq().lt().select().limit() sobre las filas. */
 function fakeDb(rows: Row[]) {
+  const filters: { eq: [string, string][]; lt: [string, string][] } = { eq: [], lt: [] }
   const deleted: string[] = []
   const db = {
     from: () => ({
-      select: () => {
-        let result = rows
+      delete: () => {
         const q: Record<string, unknown> = {
-          eq: (_c: string, v: string) => ((result = result.filter((r) => r.status === v)), q),
-          lt: (_c: string, v: string) => ((result = result.filter((r) => r.created_at < v)), q),
-          then: (res: (v: unknown) => void) => res({ data: result, error: null }),
+          eq: (c: string, v: string) => (filters.eq.push([c, v]), q),
+          lt: (c: string, v: string) => (filters.lt.push([c, v]), q),
+          select: () => q,
+          limit: () => q,
+          then: (res: (v: unknown) => void) => {
+            const hit = rows.filter(
+              (r) => filters.eq.every(([, v]) => r.status === v) && filters.lt.every(([, v]) => r.created_at < v),
+            )
+            deleted.push(...hit.map((r) => r.id))
+            res({ data: hit.map((r) => ({ id: r.id, original_key: r.original_key })), error: null })
+          },
         }
         return q
       },
-      delete: () => ({
-        in: (_c: string, ids: string[]) => {
-          deleted.push(...ids)
-          return Promise.resolve({ error: null })
-        },
-      }),
     }),
   }
-  return { db: db as never, deleted }
+  return { db: db as never, deleted, filters }
 }
 
+const row = (id: string, status: string, age: number): Row => ({
+  id,
+  original_key: `originals/${id}/x.jpg`,
+  status,
+  created_at: minutesAgo(age),
+})
+
 describe('sweepAbandonedUploads', () => {
-  it('borra solo las pending antiguas y su original', async () => {
+  it('el margen es de 30 minutos', () => expect(ABANDONED_AFTER_MS).toBe(30 * 60_000))
+
+  it('borra solo pending de más de 30 min y sus originales; el límite exacto no se borra', async () => {
     const storage = memoryStorage()
-    await storage.put('private', 'originals/a/x.jpg', Buffer.from('a'), 'image/jpeg')
-    await storage.put('private', 'originals/b/x.jpg', Buffer.from('b'), 'image/jpeg')
+    for (const id of ['a', 'b', 'edge']) await storage.put('private', `originals/${id}/x.jpg`, Buffer.from(id), 'image/jpeg')
     const del = vi.spyOn(storage, 'delete')
-    const { db, deleted } = fakeDb([
-      { id: 'a', original_key: 'originals/a/x.jpg', status: 'pending', created_at: minutesAgo(20) },
-      { id: 'b', original_key: 'originals/b/x.jpg', status: 'pending', created_at: minutesAgo(5) },
-      { id: 'c', original_key: 'originals/c/x.jpg', status: 'ready', created_at: minutesAgo(60) },
-    ])
+    const { db, deleted } = fakeDb([row('a', 'pending', 31), row('b', 'pending', 5), row('edge', 'pending', 30)])
     expect(await sweepAbandonedUploads(db, storage, NOW)).toBe(1)
     expect(deleted).toEqual(['a'])
     expect(del).toHaveBeenCalledWith('private', ['originals/a/x.jpg'])
-    expect(storage.keys()).toEqual(['originals/b/x.jpg'])
+    expect(storage.keys().sort()).toEqual(['originals/b/x.jpg', 'originals/edge/x.jpg'])
   })
 
-  it('no hace nada si no hay filas', async () => {
+  it('el delete lleva la guarda de estado pending: processing y error nunca se borran', async () => {
     const storage = memoryStorage()
     const del = vi.spyOn(storage, 'delete')
-    const { db } = fakeDb([])
+    const { db, deleted, filters } = fakeDb([row('p', 'processing', 99), row('e', 'error', 99), row('r', 'ready', 99)])
     expect(await sweepAbandonedUploads(db, storage, NOW)).toBe(0)
+    expect(filters.eq).toContainEqual(['status', 'pending'])
+    expect(deleted).toEqual([])
     expect(del).not.toHaveBeenCalled()
+  })
+
+  it('si R2 falla tras borrar las filas, se registra y no lanza', async () => {
+    const storage = memoryStorage()
+    vi.spyOn(storage, 'delete').mockRejectedValue(new Error('R2 caído'))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { db } = fakeDb([row('a', 'pending', 60)])
+    await expect(sweepAbandonedUploads(db, storage, NOW)).resolves.toBe(1)
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('originals/a/x.jpg'), 'R2 caído')
+    log.mockRestore()
   })
 })
