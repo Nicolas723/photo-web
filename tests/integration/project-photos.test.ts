@@ -75,4 +75,42 @@ describe.skipIf(!env)('fotos de proyecto (cliente admin)', () => {
       await admin.from('photos').delete().like('original_key', `test/${tag}-%`)
     }
   })
+
+  it('deletePhoto: foto ajena al proyecto → invalid; foto referenciada solo en un borrador no se borra', async () => {
+    const { admin } = env!
+    const tag = randomUUID().slice(0, 8)
+    let projectId: string | undefined
+    let saved: { home_draft: unknown; about_draft: unknown } | undefined
+    try {
+      const p = await createProject(
+        admin,
+        projectInputSchema.parse({
+          slug: `test-${tag}-d`, title: { es: 'T' }, summary: { es: 'r' }, description: { es: 'd' }, category: 'eventos',
+          tags: [], year: 2024, credits: [], gallery: { defaultView: 'grid', enabledViews: ['grid'] },
+        }),
+      )
+      if (!p.ok) throw new Error('no se creó el proyecto')
+      projectId = p.id
+      const ins = async (n: number) =>
+        (await admin.from('photos').insert({ ...photoRow(`test/${tag}-${n}`, 'ready'), width: 10, height: 10 }).select('id').single()).data!.id as string
+      const [x, y] = [await ins(1), await ins(2)]
+      await addPhotos(admin, p.id, [x])
+      const storage = memoryStorage()
+
+      expect(await removeOrDeletePhoto(admin, storage, p.id, y)).toEqual({ ok: false, code: 'invalid' })
+      expect((await admin.from('photos').select('id').eq('id', y)).data).toHaveLength(1)
+
+      const row = await admin.from('site_settings').select('home_draft, about_draft').eq('id', 1).single()
+      saved = row.data as typeof saved
+      // Solo columnas *_draft; las publicadas no se tocan.
+      await admin.from('site_settings').update({ home_draft: [{ type: 'hero', photos: [{ photoId: x, alt: { es: 'a' } }] }] }).eq('id', 1)
+      expect(await removeOrDeletePhoto(admin, storage, p.id, x)).toEqual({ ok: true, deleted: false })
+      expect((await admin.from('photos').select('id').eq('id', x)).data).toHaveLength(1)
+      expect((await listProjectPhotos(admin, p.id)).map((f) => f.photoId)).toEqual([])
+    } finally {
+      if (saved) await admin.from('site_settings').update({ home_draft: saved.home_draft, about_draft: saved.about_draft }).eq('id', 1)
+      if (projectId) await deleteProjectRow(admin, projectId)
+      await admin.from('photos').delete().like('original_key', `test/${tag}-%`)
+    }
+  })
 })

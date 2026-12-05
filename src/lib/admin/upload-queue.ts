@@ -140,19 +140,26 @@ export function createUploadQueue<F extends QueueFile = File>(
     patch(id, { status: 'error', reason })
   }
 
+  /** La cola solo sigue detenida mientras exista un archivo con error de límite. */
+  function reevaluate() {
+    if (stopped && !files.some((f) => f.status === 'error' && f.reason && isLimit(f.reason))) stopped = null
+  }
+
   function pump(): Promise<void> {
     if (running) return running
     const loop = (async () => {
       await Promise.resolve() // el bucle nunca termina antes de que `running` quede asignado
-      for (;;) {
-        if (stopped) return
-        const next = files.find((f) => f.status === 'waiting')
-        if (!next) return
-        await runOne(next)
+      try {
+        for (;;) {
+          const next = stopped ? undefined : files.find((f) => f.status === 'waiting')
+          if (!next) return
+          await runOne(next)
+        }
+      } finally {
+        // Se libera de forma síncrona al salir del bucle: un add/retry posterior arranca otro y no queda nada atascado.
+        running = null
       }
-    })().finally(() => {
-      running = null
-    })
+    })()
     running = loop
     return loop
   }
@@ -169,6 +176,7 @@ export function createUploadQueue<F extends QueueFile = File>(
         return { ...base, status: 'waiting' }
       })
       files = [...files, ...added]
+      reevaluate()
       emit()
       void pump()
     },
@@ -184,7 +192,9 @@ export function createUploadQueue<F extends QueueFile = File>(
       if (!f || (f.status !== 'waiting' && f.status !== 'error')) return
       files = files.filter((x) => x.id !== id)
       sources.delete(id)
+      reevaluate()
       emit()
+      void pump()
     },
     getState: snapshot,
     async idle() {

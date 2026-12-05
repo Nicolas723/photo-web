@@ -150,7 +150,7 @@ async function usedElsewhere(db: SupabaseClient, projectId: string, photoId: str
 
 export type DeletePhotoResult =
   | { ok: true; deleted: boolean }
-  | { ok: false; code: 'not-found' | 'failed' }
+  | { ok: false; code: 'not-found' | 'invalid' | 'failed' }
 
 /**
  * Quita la foto del proyecto y, si no se usa en ningún otro sitio (otros proyectos, portadas, inicio o
@@ -166,6 +166,13 @@ export async function removeOrDeletePhoto(
   const { data: photo, error } = await db.from('photos').select('id, original_key').eq('id', photoId).maybeSingle()
   if (error) return { ok: false, code: 'failed' }
   if (!photo) return { ok: false, code: 'not-found' }
+  // La foto debe pertenecer a este proyecto (enlazada o portada); si no, no se toca nada.
+  const [own, ownCover] = await Promise.all([
+    db.from('project_photos').select('photo_id').eq('project_id', projectId).eq('photo_id', photoId).maybeSingle(),
+    db.from('projects').select('id').eq('id', projectId).eq('cover_photo_id', photoId).maybeSingle(),
+  ])
+  if (own.error || ownCover.error) return { ok: false, code: 'failed' }
+  if (!own.data && !ownCover.data) return { ok: false, code: 'invalid' }
   let shared: boolean
   try {
     shared = await usedElsewhere(db, projectId, photoId)

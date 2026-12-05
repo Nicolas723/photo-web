@@ -85,3 +85,33 @@ it('PhotoGrid: borrar pide confirmación y no llama si se cancela; portada alter
   expect(onCover).toHaveBeenCalledWith('p1', 'a')
   await waitFor(() => expect(screen.getByRole('button', { name: 'Portada' })).toHaveAttribute('aria-pressed', 'true'))
 })
+
+it('PhotoGrid: un refresh con foto nueva durante el debounce conserva el orden y no da invalid', async () => {
+  const onReorder = vi.fn(async () => ({ ok: true as const }))
+  const props = { projectId: 'p1', mediaBaseUrl: 'https://m.test', onReorder, debounceMs: 80 }
+  const { rerender } = render(<PhotoGrid {...props} photos={[photo('a', 'x'), photo('b', 'x')]} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Bajar a.jpg' }))
+  rerender(<PhotoGrid {...props} photos={[photo('a', 'x'), photo('b', 'x'), photo('c', 'x')]} />)
+  await waitFor(() => expect(onReorder).toHaveBeenCalledTimes(1))
+  expect(onReorder).toHaveBeenCalledWith('p1', ['b', 'a', 'c'])
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('PhotoGrid: al desmontar se envía el reordenado pendiente', async () => {
+  const onReorder = vi.fn(async () => ({ ok: true as const }))
+  const { unmount } = render(
+    <PhotoGrid projectId="p1" mediaBaseUrl="https://m.test" onReorder={onReorder} debounceMs={5000} photos={[photo('a', 'x'), photo('b', 'x')]} />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Bajar a.jpg' }))
+  unmount()
+  expect(onReorder).toHaveBeenCalledWith('p1', ['b', 'a'])
+})
+
+it('PhotoGrid: el aviso de alt desaparece al guardar y el contador se actualiza', async () => {
+  const onAlt = vi.fn(async () => ({ ok: true as const }))
+  render(<PhotoGrid projectId="p1" photos={[photo('a', ''), photo('b', 'x')]} mediaBaseUrl="https://m.test" onAlt={onAlt} />)
+  expect(screen.getByText(/1 foto sin texto alternativo/)).toBeInTheDocument()
+  await userEvent.type(screen.getAllByLabelText('Texto alternativo (es)')[0], 'Hola')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar' })[0])
+  await waitFor(() => expect(screen.queryByText(/sin texto alternativo/)).toBeNull())
+})

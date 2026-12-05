@@ -121,4 +121,62 @@ describe('cola de subida', () => {
     expect(ready).toEqual(['id-a'])
     expect(queue.getState().files).toHaveLength(1)
   })
+
+  it('cancelar el archivo que causó el límite reanuda la cola', async () => {
+    const { queue } = setup({
+      async presign(f) {
+        if (f.name === 'a') throw new UploadError('storage-limit')
+        return { photoId: `id-${f.name}`, uploadUrl: 'u' }
+      },
+    })
+    queue.add([file('a'), file('b')])
+    await queue.idle()
+    expect(queue.getState().stopped).not.toBeNull()
+    queue.cancel(queue.getState().files[0].id)
+    await queue.idle()
+    expect(queue.getState().stopped).toBeNull()
+    expect(queue.getState().files.map((f) => f.status)).toEqual(['ready'])
+  })
+
+  it('add con la cola detenida sin archivo de límite la reevalúa; con él sigue detenida', async () => {
+    let full = true
+    const { queue } = setup({
+      async presign(f) {
+        if (full) throw new UploadError('ops-limit')
+        return { photoId: `id-${f.name}`, uploadUrl: 'u' }
+      },
+    })
+    queue.add([file('a')])
+    await queue.idle()
+    full = false
+    queue.add([file('b')])
+    await queue.idle()
+    expect(queue.getState().files.map((f) => f.status)).toEqual(['error', 'waiting'])
+    queue.cancel(queue.getState().files[0].id)
+    await queue.idle()
+    expect(queue.getState().files.map((f) => f.status)).toEqual(['ready'])
+  })
+
+  it('un add durante el último archivo y otro justo después de idle no dejan nada en waiting', async () => {
+    let added = false
+    const states: QueueState[] = []
+    const deps: QueueDeps<QueueFile> = {
+      presign: async (f) => ({ photoId: `id-${f.name}`, uploadUrl: 'u' }),
+      put: async () => {},
+      process: async () => ({ ok: true }),
+      onReady: async (id) => {
+        if (id === 'id-a' && !added) {
+          added = true
+          q.add([file('b')])
+        }
+      },
+    }
+    const q = createUploadQueue(deps, (s) => states.push(s))
+    q.add([file('a')])
+    await q.idle()
+    expect(q.getState().files.map((f) => f.status)).toEqual(['ready', 'ready'])
+    q.add([file('c')])
+    await q.idle()
+    expect(q.getState().files.map((f) => f.status)).toEqual(['ready', 'ready', 'ready'])
+  })
 })

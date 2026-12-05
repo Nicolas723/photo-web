@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import {
   deletePhoto,
   removePhotoFromProject,
@@ -144,26 +144,56 @@ export function PhotoGrid({
   const [error, setError] = useState('')
   const [, start] = useTransition()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pending = useRef(false)
+  const photosRef = useRef(photos)
+  const live = useRef({ projectId, onReorder })
+  useEffect(() => {
+    photosRef.current = photos
+    live.current = { projectId, onReorder }
+  })
 
-  // Tras router.refresh() llegan fotos nuevas: se adopta el estado del servidor.
+  // Tras router.refresh() llegan datos del servidor: se conserva el orden local y las fotos nuevas van al final.
   if (initial !== seen) {
     setSeen(initial)
-    setPhotos(initial)
+    const fresh = new Map(initial.map((p) => [p.photoId, p]))
+    const kept = photos.filter((p) => fresh.has(p.photoId)).map((p) => fresh.get(p.photoId)!)
+    const known = new Set(kept.map((p) => p.photoId))
+    setPhotos([...kept, ...initial.filter((p) => !known.has(p.photoId))])
   }
+
+  // Al desmontar, un reordenado pendiente se envía en vez de perderse.
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      if (!pending.current) return
+      pending.current = false
+      void live.current.onReorder(live.current.projectId, photosRef.current.map((p) => p.photoId))
+    },
+    [],
+  )
 
   const fail = (r: { ok: boolean; error?: string }) => setError(r.ok ? '' : copy(r.error ?? 'failed'))
 
-  function reorder(ids: string[]) {
-    setPhotos((list) => ids.map((id) => list.find((p) => p.photoId === id)!))
-    setStatus('')
+  /** Envía el orden pendiente ahora, construido con el estado actual (nunca con una lista vieja). */
+  async function flushReorder() {
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      start(async () => {
-        const r = await onReorder(projectId, ids)
-        fail(r)
-        if (r.ok) setStatus('Orden guardado')
-      })
-    }, debounceMs)
+    if (!pending.current) return
+    pending.current = false
+    const r = await onReorder(projectId, photosRef.current.map((p) => p.photoId))
+    fail(r)
+    if (r.ok) setStatus('Orden guardado')
+  }
+  function reorder(ids: string[]) {
+    setPhotos((list) => ids.map((id) => list.find((p) => p.photoId === id)).filter((p): p is ProjectPhoto => !!p))
+    setStatus('')
+    pending.current = true
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => start(flushReorder), debounceMs)
+  }
+  async function saveAlt(photo: ProjectPhoto, alt: { es: string; en: string }) {
+    const r = await onAlt(projectId, photo.photoId, alt)
+    if (r.ok) setPhotos((list) => list.map((x) => (x.photoId === photo.photoId ? { ...x, alt: { es: alt.es, en: alt.en || null } } : x)))
+    return r
   }
   function cover(p: ProjectPhoto) {
     const next = p.isCover ? null : p.photoId
@@ -178,6 +208,7 @@ export function PhotoGrid({
   }
   function remove(p: ProjectPhoto) {
     start(async () => {
+      await flushReorder()
       const r = await onRemove(projectId, p.photoId)
       fail(r)
       if (r.ok) {
@@ -194,6 +225,7 @@ export function PhotoGrid({
     )
       return
     start(async () => {
+      await flushReorder()
       const r = await onDelete(projectId, p.photoId)
       fail(r)
       if (r.ok) {
@@ -232,7 +264,7 @@ export function PhotoGrid({
             photo={p}
             index={i}
             src={`${mediaBaseUrl}/p/${p.photoId}/480.webp`}
-            saveAlt={(photo, alt) => onAlt(projectId, photo.photoId, alt)}
+            saveAlt={saveAlt}
             onCover={() => cover(p)}
             onRemove={() => remove(p)}
             onDelete={() => destroy(p)}
