@@ -82,7 +82,7 @@ Hazlo en este orden:
 4. **Crear el usuario** en Supabase → Authentication → Users → Add user, y luego **`npm run admin:create -- <correo>`**.
 5. **`npm run seed:import`**: sube los 6 proyectos de muestra (39 fotos) a Supabase y R2.
 
-> **Advertencia: `seed:import` pisa las ediciones.** Importa los proyectos por `slug` (si existen los sobrescribe) y reemplaza por completo los ajustes del sitio (`site_settings`). Ejecútalo solo en el primer arranque; si lo repites después de que el fotógrafo haya editado contenido, esos cambios se pierden.
+> **Advertencia: `seed:import` pisa las ediciones.** Importa los proyectos por `slug` (si existen los sobrescribe), reemplaza por completo los ajustes del sitio (`site_settings`) y, en cada proyecto de muestra, borra y vuelve a crear todas sus filas de fotos: se pierden también la lista de fotos del proyecto, su orden y los textos alternativos y pies de cada foto. Ejecútalo solo en el primer arranque; si lo repites después de que el fotógrafo haya editado contenido, esos cambios se pierden.
 
 Inicia sesión en `http://localhost:3000/admin/login`.
 
