@@ -53,6 +53,7 @@ export function toProject(row: ProjectRow, photos: ProjectPhotoInput[], mediaBas
     photos: mapped,
     featured: row.featured,
     order: row.sort_order,
+    ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
   }
 }
 

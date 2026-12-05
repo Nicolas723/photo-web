@@ -13,6 +13,7 @@ import { DraftThemeBridge } from '@/components/motion/DraftThemeBridge'
 import { getContentSource, getPublishedSource, isDraftPreview } from '@/content/source'
 import { LOCALES, isLocale, isLocaleEnabled } from '@/i18n/config'
 import { t } from '@/i18n/localize'
+import { siteUrl } from '@/lib/seo/urls'
 import { fontVariableClasses } from '@/theme/fonts'
 
 export async function generateStaticParams() {
@@ -23,8 +24,10 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Promise<Metadata> {
   const { lang } = await params
-  const settings = await (await getContentSource()).getSettings()
+  // Metadatos globales siempre desde lo publicado (nunca borradores).
+  const settings = await getPublishedSource().getSettings()
   return {
+    metadataBase: new URL(siteUrl()),
     title: { default: settings.siteName, template: `%s — ${settings.siteName}` },
     description: t(settings.footer.tagline, isLocale(lang) ? lang : 'es'),
   }

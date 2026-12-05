@@ -1,13 +1,15 @@
 import type { Metadata } from 'next'
 import { AboutView } from '@/components/about/AboutView'
-import { getContentSource } from '@/content/source'
+import { getContentSource, getPublishedSource } from '@/content/source'
 import { isLocale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
+import { pageMetadata } from '@/lib/seo/metadata'
 
 export async function generateMetadata({ params }: PageProps<'/[lang]/sobre-mi'>): Promise<Metadata> {
   const { lang } = await params
-  const page = await (await getContentSource()).getAboutPage()
-  return { title: t(page.title, isLocale(lang) ? lang : 'es') }
+  const locale = isLocale(lang) ? lang : 'es'
+  const page = await getPublishedSource().getAboutPage()
+  return pageMetadata({ locale, path: '/sobre-mi', title: t(page.title, locale) })
 }
 
 export default async function AboutPageRoute({ params }: PageProps<'/[lang]/sobre-mi'>) {

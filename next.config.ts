@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { seoHeaders } from "./src/lib/seo/headers";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -9,6 +10,7 @@ const nextConfig: NextConfig = {
     '/api/admin/photos/[id]/process': ['./src/server/media/fonts/**'],
     '/api/admin/galleries/[id]/previews': ['./src/server/media/fonts/**'],
   },
+  headers: async () => seoHeaders(),
   experimental: {
     globalNotFound: true,
   },

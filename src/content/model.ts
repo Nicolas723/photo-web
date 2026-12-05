@@ -79,6 +79,8 @@ export type Project = {
   photos: Photo[]
   featured: boolean
   order: number
+  /** Última modificación (ISO), si la fuente la conoce. Solo para el sitemap. */
+  updatedAt?: string
 }
 
 // ---- Secciones del inicio -------------------------------------------------

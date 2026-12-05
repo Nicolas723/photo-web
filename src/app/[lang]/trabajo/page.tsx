@@ -3,6 +3,7 @@ import { Scene } from '@/components/theme/Scene'
 import { WorkArchive } from '@/components/work/WorkArchive'
 import { getContentSource } from '@/content/source'
 import { isLocale } from '@/i18n/config'
+import { pageMetadata } from '@/lib/seo/metadata'
 
 const COPY = {
   es: { title: 'Trabajo', kicker: 'Archivo', intro: 'Eventos, arquitectura e inspiración.' },
@@ -11,7 +12,9 @@ const COPY = {
 
 export async function generateMetadata({ params }: PageProps<'/[lang]/trabajo'>): Promise<Metadata> {
   const { lang } = await params
-  return { title: (lang === 'en' ? COPY.en : COPY.es).title }
+  const locale = isLocale(lang) ? lang : 'es'
+  const c = COPY[locale]
+  return pageMetadata({ locale, path: '/trabajo', title: c.title, description: c.intro })
 }
 
 export default async function WorkPage({ params }: PageProps<'/[lang]/trabajo'>) {

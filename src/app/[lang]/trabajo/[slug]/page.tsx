@@ -8,6 +8,8 @@ import { Scene } from '@/components/theme/Scene'
 import { getContentSource, getPublishedSource } from '@/content/source'
 import { isLocale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
+import { pageMetadata } from '@/lib/seo/metadata'
+import { photoFallbackSrc } from '@/lib/photo-src'
 
 /** Parámetro de relleno: con Cache Components la lista no puede estar vacía; se resuelve con notFound(). */
 const PLACEHOLDER_SLUG = '__placeholder__'
@@ -22,9 +24,16 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<'/[lang]/trabajo/[slug]'>): Promise<Metadata> {
   const { lang, slug } = await params
   const locale = isLocale(lang) ? lang : 'es'
-  const project = await (await getContentSource()).getProject(slug)
+  if (slug === PLACEHOLDER_SLUG) return {}
+  const project = await getPublishedSource().getProject(slug)
   if (!project) return {}
-  return { title: t(project.title, locale), description: t(project.summary, locale) }
+  return pageMetadata({
+    locale,
+    path: `/trabajo/${slug}`,
+    title: t(project.title, locale),
+    description: t(project.summary, locale),
+    image: photoFallbackSrc(project.cover),
+  })
 }
 
 export default async function ProjectPage({ params }: PageProps<'/[lang]/trabajo/[slug]'>) {

@@ -1,15 +1,17 @@
 import type { Metadata } from 'next'
 import { ContactForm } from '@/components/contact/ContactForm'
 import { Scene } from '@/components/theme/Scene'
-import { getContentSource } from '@/content/source'
+import { getContentSource, getPublishedSource } from '@/content/source'
 import { isLocale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
+import { pageMetadata } from '@/lib/seo/metadata'
 import { submitContact } from './actions'
 
 export async function generateMetadata({ params }: PageProps<'/[lang]/contacto'>): Promise<Metadata> {
   const { lang } = await params
-  const page = await (await getContentSource()).getContactPage()
-  return { title: t(page.title, isLocale(lang) ? lang : 'es') }
+  const locale = isLocale(lang) ? lang : 'es'
+  const page = await getPublishedSource().getContactPage()
+  return pageMetadata({ locale, path: '/contacto', title: t(page.title, locale), description: t(page.intro, locale) })
 }
 
 export default async function ContactPageRoute({ params }: PageProps<'/[lang]/contacto'>) {
