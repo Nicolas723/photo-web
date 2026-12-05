@@ -46,3 +46,5 @@ supabase/.temp/
 # Documentación privada de entrega (se entrega aparte al cliente)
 docs/entrega/
 docs/superpowers/
+
+.vercel
