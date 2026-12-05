@@ -1,10 +1,16 @@
 # Sitio de fotografía — "Corte"
 
-Portafolio público y galerías privadas para un fotógrafo de eventos, arquitectura e inspiración.
-Diseño: [`docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md`](docs/superpowers/specs/2026-12-04-sitio-fotografo-design.md) ·
-Hoja de ruta: [`docs/superpowers/plans/2026-12-04-hoja-de-ruta.md`](docs/superpowers/plans/2026-12-04-hoja-de-ruta.md)
+Portafolio público, panel de administración y galerías privadas para un fotógrafo de eventos, arquitectura e inspiración.
 
-> Estado: **Fase 3 (backend)**. El sitio público lee su contenido de Supabase y las fotos de Cloudflare R2; hay login de administrador en `/admin/login`. Sin variables de entorno el sitio sigue funcionando con el contenido de muestra. Aún no hay panel de edición (Fase 4) ni galerías privadas.
+- **Sitio público** en español e inglés: inicio, trabajo (proyectos con seis vistas de galería, lightbox y presentación), "Sobre mí" y contacto. Todo lo visual (colores, tipografías, animación) sale de un tema editable.
+- **Panel** en `/admin`: el fotógrafo gestiona proyectos, fotos, portada, tema, textos y ajustes sin tocar código, con borrador y vista previa.
+- **Galerías privadas** en `/g/…`: entrega de sesiones a clientes con código de acceso, marca de agua, descargas, favoritas y registro de actividad.
+
+La documentación de entrega (accesos, despliegue y decisiones del proyecto) se entrega aparte.
+
+## Stack
+
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · Supabase (Postgres, RLS, autenticación) · Cloudflare R2 (S3) · sharp · Vitest · Playwright.
 
 ## Requisitos
 
@@ -38,11 +44,12 @@ El repositorio incluye `.npmrc` con `legacy-peer-deps=true` porque `eslint-confi
 | `npm run r2:setup` | Configura el CORS de R2: bucket privado (subida de originales) y público (subida del video del inicio) |
 | `npm run media:cache-headers` | Pone la cabecera de caché larga a las fotos públicas ya subidas |
 | `npm run admin:create -- <correo>` | Da permisos de administrador a un usuario ya creado en Supabase |
+| `npm run build:zip-sw` | Genera el service worker de las descargas ZIP (se ejecuta solo antes de `build`) |
 | `npm run seed:import` | Importa el contenido de muestra a Supabase y R2 (ver advertencia abajo) |
 
 ## Variables de entorno
 
-Copia `.env.example` a `.env.local` (no se sube a git) y rellena cada valor. Sin estas variables el sitio usa el contenido de muestra de `src/content/`.
+Copia `.env.example` a `.env.local` (no se sube a git) y rellena cada valor. Sin las variables de Supabase y R2 el sitio usa el contenido de muestra de `src/content/`. Las variables `NEXT_PUBLIC_*` se incrustan al compilar: si las cambias en producción hay que volver a desplegar.
 
 | Variable | Qué es | Dónde obtenerla |
 |---|---|---|
@@ -56,8 +63,9 @@ Copia `.env.example` a `.env.local` (no se sube a git) y rellena cada valor. Sin
 | `R2_PUBLIC_BUCKET` | Nombre del bucket público | `corte-media-public` |
 | `R2_PRIVATE_BUCKET` | Nombre del bucket privado | `corte-media-private` |
 | `NEXT_PUBLIC_MEDIA_BASE_URL` | URL pública de las fotos | Cloudflare → bucket público → Settings → Public Development URL (`https://pub-….r2.dev`) |
+| `SITE_URL` | Dirección pública del sitio, sin barra final (canonical, hreflang, sitemap, robots) | `http://localhost:3000` en local; en producción, la dirección del sitio |
 
-Las claves secretas nunca se suben al repositorio. En producción se cargan en Vercel → Settings → Environment Variables.
+Las claves secretas nunca se suben al repositorio. En producción se cargan en el panel de variables de entorno del proveedor de alojamiento.
 
 ## Base de datos
 
@@ -71,7 +79,7 @@ npm run db:push
 
 Hazlo en este orden:
 
-1. **`.env.local`**: rellena las 10 variables (tabla anterior).
+1. **`.env.local`**: rellena las 11 variables (tabla anterior).
 2. **`npm run db:push`**: crea las tablas.
 3. **`npm run r2:setup`**: configura el CORS del bucket privado. Necesita un token de R2 con permiso para configurar buckets; un Account API token normal de lectura/escritura de objetos responde `AccessDenied`. En ese caso aplícalo a mano en Cloudflare → R2 → bucket privado → Settings → CORS Policy con este JSON:
 
@@ -79,7 +87,7 @@ Hazlo en este orden:
    [{"AllowedOrigins":["http://localhost:3000","http://localhost:3100"],"AllowedMethods":["GET","PUT"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":3600}]
    ```
 
-   Al publicar el sitio, añade ahí también el origen de producción (por ejemplo `https://tu-dominio.com`).
+   Al publicar el sitio, añade ahí también el origen de producción (por ejemplo `https://tu-sitio.vercel.app`).
 
    El **bucket público** también necesita CORS para subir el video del inicio. Si `r2:setup` responde `AccessDenied`, aplícalo a mano en Cloudflare → R2 → bucket público → Settings → CORS Policy con este JSON (y añade el origen de producción cuando exista):
 
@@ -96,15 +104,16 @@ Inicia sesión en `http://localhost:3000/admin/login`.
 Más cosas que conviene saber:
 
 - **`npm run media:cache-headers`**: añade a las fotos públicas ya subidas la cabecera de caché larga (`Cache-Control: public, max-age=31536000, immutable`). Las fotos nuevas ya se suben con ella; el script solo hace falta para fotos subidas antes de este cambio. Se puede repetir sin riesgo: salta las que ya la tienen.
-- **La URL `r2.dev` es solo para desarrollo.** Es la dirección de prueba de Cloudflare: tiene límite de peticiones, no pasa por la CDN y no sirve para producción. En la Fase 6 se conecta un dominio propio.
-- **Las ediciones hechas directamente en Supabase tardan hasta cerca de una hora en verse** en el sitio, por la caché de contenido. Desde la Fase 4, el botón "Publicar" del panel la refresca al instante.
+- **La URL `r2.dev` de las fotos** es la dirección pública gratuita de Cloudflare: no pasa por su CDN y tiene límite de peticiones. Sirve para un tráfico moderado; con un dominio propio en el bucket sería más rápida (ver la documentación de entrega).
+- **Las ediciones hechas directamente en Supabase tardan hasta cerca de una hora en verse** en el sitio, por la caché de contenido. El botón "Publicar" del panel la refresca al instante.
 
 ## Panel del fotógrafo
 
-Entra en `/admin/login` con tu correo y contraseña. El menú lateral tiene seis secciones:
+Entra en `/admin/login` con tu correo y contraseña. El menú lateral tiene siete secciones:
 
 - **Resumen**: el medidor de uso (almacenamiento y escrituras de R2 del mes) y los límites, que puedes cambiar ahí mismo.
 - **Proyectos**: crea, edita, ordena, destaca, publica y borra proyectos. Dentro de cada uno, la pestaña **Fotos** permite subir varias fotos a la vez, ordenarlas, escribir el texto alternativo (obligatorio en español para publicar), elegir la portada, quitarlas del proyecto o borrarlas.
+- **Galerías**: las galerías privadas para clientes (ver más abajo).
 - **Inicio**: el constructor de la portada. Añade, ordena y edita las secciones.
 - **Tema**: colores, tipografías, tamaños y animación, con vista previa en vivo.
 - **Textos**: las páginas "Sobre mí" y "Contacto".
@@ -129,7 +138,23 @@ Los valores están en la tabla `site_settings` (`storage_limit_bytes` y `write_o
 
 ## Supabase gratuito se pausa
 
-Supabase Free pausa los proyectos tras cerca de una semana sin actividad. Con el backend configurado y el proyecto en pausa, **las peticiones de contenido fallan** (el sitio no recurre a la muestra: esa solo se usa cuando faltan las variables de entorno). Para reactivarlo: supabase.com → tu proyecto → Restore project. Más detalle en [`docs/entrega/accesos.md`](docs/entrega/accesos.md).
+Supabase Free pausa los proyectos tras cerca de una semana sin actividad. Con el backend configurado y el proyecto en pausa, **las peticiones de contenido fallan** (el sitio no recurre a la muestra: esa solo se usa cuando faltan las variables de entorno). Para reactivarlo: supabase.com → tu proyecto → Restore project. Más detalle en la documentación de entrega.
+
+## Pruebas
+
+| Comando | Qué cubre |
+|---|---|
+| `npm test` | Unitarias (Vitest, jsdom) |
+| `npm run test:integration` | Contra Supabase y R2 reales; necesita `.env.local`. Limpian lo que crean |
+| `npx playwright test --project=chromium` | Extremo a extremo en escritorio (levanta el sitio en el puerto 3100) |
+| `npx playwright test --project=mobile` | Extremo a extremo en móvil |
+| `npm run lint` y `npm run typecheck` | ESLint y TypeScript |
+
+Ejecuta un solo proyecto de Playwright a la vez y con el puerto 3100 libre.
+
+## Despliegue
+
+El sitio se despliega en Vercel importando el repositorio de GitHub, con las variables de entorno cargadas **antes** del primer despliegue. La guía paso a paso (variables, CORS de los buckets, comprobaciones, correo del formulario de contacto y reglas de seguridad) está en la documentación de entrega, que se entrega aparte.
 
 ## Cómo editar el tema
 
@@ -141,11 +166,11 @@ Todo lo visual sale de **design tokens**; los componentes nunca usan colores sue
 - **Tipografías:** pares en `src/theme/font-pairs.ts`; las familias se cargan en `src/theme/fonts.ts`.
 - **Movimiento:** `none | subtle | normal | expressive` (`src/theme/motion.ts`). `prefers-reduced-motion` siempre desactiva cortina, marquees, cursor y parallax.
 
-Desde la Fase 4 todo esto se edita en el panel con vista previa en vivo.
+Todo esto también se edita en el panel (sección Tema) con vista previa en vivo.
 
 ## Idiomas
 
-Español en `/`, inglés en `/en/...`. Si un texto no tiene versión en inglés, se muestra en español. Los idiomas activos se configuran en `src/content/seed.ts` (`ENABLED_LOCALES`); si el inglés está apagado, `/en/...` redirige a la página en español.
+Español en `/`, inglés en `/en/...`. Los textos en inglés se escriben a mano en el panel; si uno no tiene versión en inglés, se muestra en español. Los idiomas activos se configuran en `src/content/seed.ts` (`ENABLED_LOCALES`); si el inglés está apagado, `/en/...` redirige a la página en español.
 
 ## Contenido de muestra
 
@@ -212,3 +237,7 @@ Para borrarla hay que escribir el nombre del cliente. **Se borran la galería, s
 - El acceso se guarda en una cookie que dura 7 días. **Restablecer la contraseña cierra todas las sesiones abiertas** de esa galería. Para cortar el acceso de un cliente de inmediato, usa **Restablecer contraseña**. Despublicar y volver a publicar la galería **reactiva las sesiones que ya estaban abiertas**.
 - La contraseña propia debe tener al menos 10 caracteres.
 - Los intentos de contraseña tienen límite: tras varios fallos se pide esperar 15 minutos.
+
+---
+
+Sitio por Nicolas723
