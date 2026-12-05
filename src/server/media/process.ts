@@ -1,6 +1,6 @@
 import 'server-only'
 import exifr from 'exifr'
-import sharp from 'sharp'
+import sharp, { type OutputInfo } from 'sharp'
 import type { Exif } from '@/content/model'
 import { availableWidths } from '@/lib/photo-src'
 import { downloadKey, publicDerivativeKey } from './keys'
@@ -87,7 +87,7 @@ export async function processPhoto(
   let width: number
   let height: number
   // Pasada intermedia: única decodificación del original para todos los derivados.
-  let mid: { data: Buffer; info: sharp.OutputInfo } | null
+  let mid: { data: Buffer; info: OutputInfo } | null
   try {
     const meta = await sharp(original, limit).metadata()
     if (!meta.width || !meta.height) throw new Error('sin dimensiones')
