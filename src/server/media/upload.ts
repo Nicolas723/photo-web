@@ -1,0 +1,138 @@
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { z } from 'zod'
+import type { PhotoRow } from '../db/types'
+import { originalKey } from './keys'
+import { MediaProcessingError, processPhoto } from './process'
+import type { MediaStorage } from './storage'
+
+export const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/tiff'] as const
+export type AllowedMime = (typeof ALLOWED_MIME)[number]
+export const MAX_UPLOAD_BYTES = 104_857_600
+
+export type UploadValidation =
+  | { ok: true; value: { filename: string; contentType: AllowedMime; bytes: number } }
+  | { ok: false; error: 'invalid-body' | 'unsupported-type' | 'too-large' | 'empty' }
+
+const bodySchema = z.object({
+  filename: z.string().min(1).max(255),
+  contentType: z.string(),
+  bytes: z.number().int(),
+})
+
+export function validateUploadRequest(body: unknown): UploadValidation {
+  const parsed = bodySchema.safeParse(body)
+  if (!parsed.success) return { ok: false, error: 'invalid-body' }
+  const { filename, contentType, bytes } = parsed.data
+  if (!(ALLOWED_MIME as readonly string[]).includes(contentType)) {
+    return { ok: false, error: 'unsupported-type' }
+  }
+  if (bytes <= 0) return { ok: false, error: 'empty' }
+  if (bytes > MAX_UPLOAD_BYTES) return { ok: false, error: 'too-large' }
+  return { ok: true, value: { filename, contentType: contentType as AllowedMime, bytes } }
+}
+
+export type Presign = (key: string, contentType: string, bytes: number) => Promise<string>
+
+/**
+ * Crea la fila `pending` y firma la URL de subida. El photoId lo genera el servidor;
+ * el nombre original solo se guarda como dato, la clave usa el nombre saneado.
+ */
+export async function createUpload(
+  db: SupabaseClient,
+  input: { filename: string; contentType: string; bytes: number },
+  presign: Presign,
+): Promise<{ photoId: string; uploadUrl: string; key: string }> {
+  const photoId = crypto.randomUUID()
+  const key = originalKey(photoId, input.filename)
+  const { error } = await db.from('photos').insert({
+    id: photoId,
+    original_key: key,
+    original_name: input.filename,
+    mime: input.contentType,
+    bytes: input.bytes,
+    status: 'pending',
+  })
+  if (error) throw new Error(`No se pudo registrar la foto: ${error.message}`)
+  const uploadUrl = await presign(key, input.contentType, input.bytes)
+  return { photoId, uploadUrl, key }
+}
+
+export type ProcessUploadResult =
+  | { status: 200; photo: PhotoRow }
+  | { status: 404; error: 'not-found' }
+  | { status: 409; error: 'already-processing-or-done' }
+  | { status: 422; error: 'missing' | 'unreadable' | 'too-large' }
+  | { status: 500; error: 'internal' }
+
+const uuid = z.string().uuid()
+
+/** Bloquea por estado (pending/error → processing), procesa y deja la fila en ready o error. */
+export async function processUpload(
+  db: SupabaseClient,
+  photoId: string,
+  storage: MediaStorage,
+): Promise<ProcessUploadResult> {
+  if (!uuid.safeParse(photoId).success) return { status: 404, error: 'not-found' }
+
+  const { data: locked, error: lockError } = await db
+    .from('photos')
+    .update({ status: 'processing', error: null })
+    .eq('id', photoId)
+    .in('status', ['pending', 'error'])
+    .select()
+    .maybeSingle()
+  if (lockError) {
+    console.error(`[upload] bloqueo falló photo=${photoId}: ${lockError.message}`)
+    return { status: 500, error: 'internal' }
+  }
+  if (!locked) {
+    const { data: exists } = await db.from('photos').select('id').eq('id', photoId).maybeSingle()
+    return exists
+      ? { status: 409, error: 'already-processing-or-done' }
+      : { status: 404, error: 'not-found' }
+  }
+
+  const row = locked as PhotoRow
+  const fail = async (message: string) => {
+    const { error } = await db
+      .from('photos')
+      .update({ status: 'error', error: message })
+      .eq('id', photoId)
+    if (error) console.error(`[upload] no se pudo marcar error photo=${photoId}: ${error.message}`)
+  }
+
+  try {
+    const result = await processPhoto(
+      { photoId, originalKey: row.original_key, mime: row.mime },
+      storage,
+    )
+    const { data: photo, error } = await db
+      .from('photos')
+      .update({
+        width: result.width,
+        height: result.height,
+        blur_data_url: result.blurDataURL,
+        exif: result.exif,
+        has_full_jpg: result.hasFullJpg,
+        status: 'ready',
+        error: null,
+        processed_at: new Date().toISOString(),
+      })
+      .eq('id', photoId)
+      .select()
+      .single()
+    if (error) throw new Error(error.message)
+    return { status: 200, photo: photo as PhotoRow }
+  } catch (err) {
+    if (err instanceof MediaProcessingError) {
+      console.error(`[upload] photo=${photoId} ${err.name}: ${err.reason}`)
+      await fail(err.message)
+      return { status: 422, error: err.reason }
+    }
+    const e = err instanceof Error ? err : new Error('desconocido')
+    console.error(`[upload] photo=${photoId} ${e.name}: ${e.message}`)
+    await fail('Error interno al procesar la foto.')
+    return { status: 500, error: 'internal' }
+  }
+}

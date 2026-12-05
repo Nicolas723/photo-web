@@ -1,0 +1,76 @@
+// @vitest-environment node
+import sharp from 'sharp'
+import { afterEach, describe, expect, it } from 'vitest'
+import { DERIVATIVE_WIDTHS } from '@/lib/photo-src'
+import { deleteObjects, presignUpload } from '@/server/r2'
+import { r2Storage } from '@/server/media/storage'
+import { createUpload, processUpload } from '@/server/media/upload'
+import { integrationEnv } from './helpers'
+
+const env = integrationEnv()
+const created: string[] = []
+
+describe.skipIf(!env)('flujo de subida y procesamiento', () => {
+  afterEach(async () => {
+    const ids = created.splice(0)
+    if (!env || ids.length === 0) return
+    for (const id of ids) {
+      try {
+        const { data } = await env.admin.from('photos').select('original_key').eq('id', id).maybeSingle()
+        const priv = [data?.original_key, `d/${id}/full.jpg`, `d/${id}/web.jpg`].filter(Boolean) as string[]
+        const pub = DERIVATIVE_WIDTHS.flatMap((w) => [`p/${id}/${w}.avif`, `p/${id}/${w}.webp`])
+        await deleteObjects('private', priv)
+        await deleteObjects('public', pub)
+      } finally {
+        await env.admin.from('photos').delete().eq('id', id)
+      }
+    }
+  })
+
+  it('procesar dos veces a la vez: una 200 y otra 409', async () => {
+    const jpeg = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#6a8caf' } })
+      .jpeg()
+      .toBuffer()
+    const up = await createUpload(
+      env!.admin,
+      { filename: 'prueba concurrencia.jpg', contentType: 'image/jpeg', bytes: jpeg.length },
+      presignUpload,
+    )
+    created.push(up.photoId)
+    expect(up.key.startsWith(`originals/${up.photoId}/`)).toBe(true)
+    const put = await fetch(up.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(jpeg.length) },
+      body: new Uint8Array(jpeg),
+    })
+    expect(put.status).toBe(200)
+
+    const results = await Promise.all([
+      processUpload(env!.admin, up.photoId, r2Storage),
+      processUpload(env!.admin, up.photoId, r2Storage),
+    ])
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409])
+    const { data } = await env!.admin.from('photos').select('*').eq('id', up.photoId).single()
+    expect(data).toMatchObject({ status: 'ready', width: 1200, height: 800, error: null })
+    expect(data.processed_at).toBeTruthy()
+  })
+
+  it('original ausente → 422 y estado error', async () => {
+    const up = await createUpload(
+      env!.admin,
+      { filename: 'fantasma.jpg', contentType: 'image/jpeg', bytes: 1000 },
+      presignUpload,
+    )
+    created.push(up.photoId)
+    const r = await processUpload(env!.admin, up.photoId, r2Storage)
+    expect(r).toEqual({ status: 422, error: 'missing' })
+    const { data } = await env!.admin.from('photos').select('status, error').eq('id', up.photoId).single()
+    expect(data?.status).toBe('error')
+    expect(data?.error).toMatch(/\S{3,}/)
+  })
+
+  it('id inexistente → 404', async () => {
+    const r = await processUpload(env!.admin, crypto.randomUUID(), r2Storage)
+    expect(r.status).toBe(404)
+  })
+})
