@@ -7,6 +7,8 @@ import { BulkUploader } from '@/components/admin/BulkUploader'
 import { DeleteGallery } from '@/components/admin/DeleteGallery'
 import { GalleryActivity } from '@/components/admin/GalleryActivity'
 import { GalleryLink, ResetPassword } from '@/components/admin/GalleryAccess'
+import { GalleryCoverEditor } from '@/components/admin/GalleryCoverEditor'
+import { GalleryStyleEditor } from '@/components/admin/GalleryStyleEditor'
 import { GalleryForm } from '@/components/admin/GalleryForm'
 import { GalleryPhotos } from '@/components/admin/GalleryPhotos'
 import { RegeneratePreviews } from '@/components/admin/RegeneratePreviews'
@@ -19,11 +21,12 @@ import { hasBackend } from '@/server/env'
 import { galleryPreviewKey } from '@/server/media/keys'
 import { r2Storage } from '@/server/media/storage'
 import { presignDownload } from '@/server/r2'
-import { createDraftProjectForPortfolio, removeGalleryPhoto, reorderGalleryPhotos, saveGallery } from '../actions'
+import { createDraftProjectForPortfolio, removeGalleryPhoto, reorderGalleryPhotos, saveGallery, saveGalleryCover, saveGalleryStyle } from '../actions'
 
-type Tab = 'datos' | 'fotos' | 'actividad'
+type Tab = 'datos' | 'diseno' | 'fotos' | 'actividad'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'datos', label: 'Datos' },
+  { key: 'diseno', label: 'Diseño' },
   { key: 'fotos', label: 'Fotos' },
   { key: 'actividad', label: 'Actividad' },
 ]
@@ -35,7 +38,7 @@ async function Edit({ params, searchParams }: { params: Promise<{ id: string }>;
   if (!z.uuid().safeParse(id).success) notFound()
   if (!hasBackend()) return <p className="font-mono text-sm text-muted">Sin backend: no hay galerías que gestionar.</p>
   const sp = await searchParams
-  const tab: Tab = sp.tab === 'fotos' || sp.tab === 'actividad' ? sp.tab : 'datos'
+  const tab: Tab = sp.tab === 'fotos' || sp.tab === 'diseno' || sp.tab === 'actividad' ? sp.tab : 'datos'
   const { db } = await getAdminDb() // verifica admin aquí: el layout no protege este segmento
   const gallery = await getGallery(db, id)
   if (!gallery) notFound()
@@ -51,6 +54,23 @@ async function Edit({ params, searchParams }: { params: Promise<{ id: string }>;
         </div>
         <GalleryForm gallery={gallery} action={saveGallery} />
         <DeleteGallery galleryId={id} clientName={gallery.clientName} />
+      </div>
+    )
+  } else if (tab === 'diseno') {
+    const photos = await listGalleryPhotos(db, id)
+    const coverPhotos = await Promise.all(
+      photos
+        .filter((p) => p.status === 'ready')
+        .map(async (p, i) => ({
+          photoId: p.photoId,
+          name: `Foto ${i + 1}`,
+          thumbUrl: await presignDownload('private', galleryPreviewKey(p.photoId, 960), 'preview.webp', 3600).catch(() => undefined),
+        })),
+    )
+    body = (
+      <div className="grid gap-10">
+        <GalleryStyleEditor galleryId={id} initial={gallery.style} onSave={saveGalleryStyle} />
+        <GalleryCoverEditor galleryId={id} photos={coverPhotos} initial={gallery.cover} onSave={saveGalleryCover} />
       </div>
     )
   } else if (tab === 'fotos') {

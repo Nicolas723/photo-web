@@ -10,6 +10,9 @@ import { DownloadPanel, type DownloadablePhoto } from './DownloadPanel'
 import { FavoriteButton } from './FavoriteButton'
 import { NamePrompt } from './NamePrompt'
 
+/** Portada ya resuelta en el servidor (URLs firmadas); solo existe después de entrar. */
+export type CoverHero = { src: string; srcSet: string; text: string; textColor: string }
+
 type Props = {
   token: string
   /** Host del endpoint S3 de R2 para el ZIP. */
@@ -25,15 +28,18 @@ type Props = {
   enabledViews: ViewId[]
   /** Favoritas del visitante (cargadas en el servidor); `null` si aún no se ha identificado. */
   initialFavorites: string[] | null
+  cover?: CoverHero | null
+  /** Fecha de sesión ya formateada; vacía si no hay. */
+  sessionDate?: string
 }
 
 const TEXT = {
-  es: { select: 'Seleccionar fotos', selectDone: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas', noFavs: 'Todavía no has marcado ninguna favorita. Marca el corazón de una foto para verla aquí.' },
-  en: { select: 'Select photos', selectDone: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites', noFavs: 'You have not marked any favorites yet. Tap the heart on a photo to see it here.' },
+  es: { select: 'Seleccionar fotos', selectDone: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas', viewPhotos: 'Ver fotos', noFavs: 'Todavía no has marcado ninguna favorita. Marca el corazón de una foto para verla aquí.' },
+  en: { select: 'Select photos', selectDone: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites', viewPhotos: 'View photos', noFavs: 'You have not marked any favorites yet. Tap the heart on a photo to see it here.' },
 } as const
 
 /** Galería del cliente: reutiliza la `Gallery` pública con fuentes WebP firmadas y descargas. */
-export function PrivateGallery({ token, zipHost, clientName, photos, downloadable, downloadFormats, locale, defaultView, enabledViews, initialFavorites }: Props) {
+export function PrivateGallery({ token, zipHost, clientName, photos, downloadable, downloadFormats, locale, defaultView, enabledViews, initialFavorites, cover = null, sessionDate = '' }: Props) {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const canDownload = downloadFormats.length > 0
@@ -99,6 +105,20 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
   const common = { token, zipHost, locale, allowed: downloadFormats, photos: downloadable, favoriteIds: visitor ? [...favs] : undefined }
 
   return (
+    <>
+      {cover && (
+        <section data-slot="gallery-cover" aria-label={clientName} className="relative isolate flex min-h-[70dvh] w-full items-end justify-center overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element -- previsualización firmada de R2 */}
+          <img src={cover.src} srcSet={cover.srcSet} sizes="100vw" alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+          <div className="flex max-w-3xl flex-col items-center gap-3 px-6 py-12 text-center" style={{ color: cover.textColor, textShadow: '0 1px 12px rgb(0 0 0 / 0.35)' }}>
+            {cover.text && <p className="font-display text-4xl sm:text-6xl">{cover.text}</p>}
+            {sessionDate && <p className="font-mono text-sm uppercase tracking-widest">{sessionDate}</p>}
+            <a href="#fotos" className="mt-2 inline-flex min-h-11 items-center border border-current px-5 font-mono text-xs uppercase tracking-widest">
+              {tx.viewPhotos}
+            </a>
+          </div>
+        </section>
+      )}
     <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-4 py-10 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-3xl sm:text-4xl">{clientName}</h1>
@@ -134,6 +154,7 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
           <DownloadPanel {...common} selectedIds={[...selected]} />
         </section>
       )}
+      <div id="fotos" className="scroll-mt-4 flex flex-col gap-8">
       {onlyFavs && shown.length === 0 ? (
         <p role="status" className="font-mono text-sm text-muted">
           {tx.noFavs}
@@ -152,7 +173,9 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
         )}
       />
       )}
+      </div>
       <NamePrompt open={pending !== null} locale={locale} onSubmit={onIdentify} onClose={() => setPending(null)} />
     </main>
+    </>
   )
 }

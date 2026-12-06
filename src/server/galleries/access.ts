@@ -22,6 +22,9 @@ export type GalleryRow = {
   locale: 'es' | 'en'
   watermark: unknown
   gallery: unknown
+  style: unknown
+  cover: unknown
+  session_date: string | null
   download_formats: string[]
   created_at: string
   updated_at: string

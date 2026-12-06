@@ -10,9 +10,12 @@ import {
   parseGalleryForm,
   removeGalleryPhoto as removePhoto,
   resetPassword,
+  setGalleryCover,
   setGalleryPhotoOrder,
+  setGalleryStyle,
   updateGallery,
 } from '@/server/admin/galleries'
+import { galleryCoverSchema, galleryStyleSchema } from '@/lib/gallery/style-schema'
 import { createDraftProject } from '@/server/admin/to-portfolio'
 import { CATEGORIES, type Category } from '@/content/model'
 import { r2Storage } from '@/server/media/storage'
@@ -114,4 +117,26 @@ export async function createDraftProjectForPortfolio(
   if (!parsed.success) return { ok: false, error: 'invalid' }
   const r = await createDraftProject(auth.db, parsed.data)
   return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.code }
+}
+
+/** Guarda el estilo (colores y degradado) de la galería; `null` lo quita. */
+export async function saveGalleryStyle(galleryId: string, style: unknown): Promise<GalleryActionResult> {
+  const auth = await requireAdminAction()
+  if (!auth.ok) return { ok: false, error: auth.error }
+  if (!idSchema.safeParse(galleryId).success) return { ok: false, error: 'invalid' }
+  const parsed = style === null ? { success: true as const, data: null } : galleryStyleSchema.safeParse(style)
+  if (!parsed.success) return { ok: false, error: 'invalid' }
+  const r = await setGalleryStyle(auth.db, galleryId, parsed.data)
+  return r.ok ? { ok: true } : { ok: false, error: r.code }
+}
+
+/** Guarda la portada (foto de la galería, texto y color); `null` la quita. */
+export async function saveGalleryCover(galleryId: string, cover: unknown): Promise<GalleryActionResult> {
+  const auth = await requireAdminAction()
+  if (!auth.ok) return { ok: false, error: auth.error }
+  if (!idSchema.safeParse(galleryId).success) return { ok: false, error: 'invalid' }
+  const parsed = cover === null ? { success: true as const, data: null } : galleryCoverSchema.safeParse(cover)
+  if (!parsed.success) return { ok: false, error: 'invalid' }
+  const r = await setGalleryCover(auth.db, galleryId, parsed.data)
+  return r.ok ? { ok: true } : { ok: false, error: r.code }
 }

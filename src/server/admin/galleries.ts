@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { VIEW_IDS, type ViewId } from '@/content/model'
 import { ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, MAX_PASSWORD, MIN_PASSWORD, SITE_TIMEZONE, type DownloadFormat } from '@/lib/admin/gallery-constants'
+import { parseGalleryCover, parseGalleryStyle, type GalleryCover, type GalleryStyle } from '@/lib/gallery/style-schema'
 import { deleteUnusedPhotos, photoReferencesFor } from '@/server/admin/photo-refs'
 import { photoObjectKeys, type ProjectPhoto } from '@/server/admin/project-photos'
 import { generateAccessCode, hashPassword } from '@/server/galleries/password'
@@ -191,6 +192,8 @@ export type AdminGallery = {
   sessionDate: string | null
   published: boolean
   locale: 'es' | 'en'
+  style: GalleryStyle | null
+  cover: GalleryCover | null
   watermark: Watermark
   gallery: { defaultView: ViewId; enabledViews: ViewId[] }
   downloadFormats: DownloadFormat[]
@@ -204,13 +207,13 @@ export type AdminGallery = {
 export async function getGallery(db: SupabaseClient, id: string): Promise<AdminGallery | null> {
   const { data, error } = await db
     .from('galleries')
-    .select('id, token, client_name, expires_at, session_date, published, locale, watermark, gallery, download_formats, gallery_photos(photo_id, preview_wm, photos(status))')
+    .select('id, token, client_name, expires_at, session_date, published, locale, style, cover, watermark, gallery, download_formats, gallery_photos(photo_id, preview_wm, photos(status))')
     .eq('id', id)
     .maybeSingle()
   if (error) throw new Error('No se pudo leer la galería')
   if (!data) return null
   const r = data as unknown as {
-    id: string; token: string; client_name: string; expires_at: string | null; session_date: string | null; published: boolean; locale: 'es' | 'en'
+    id: string; token: string; client_name: string; expires_at: string | null; session_date: string | null; published: boolean; locale: 'es' | 'en'; style: unknown; cover: unknown
     watermark: unknown; gallery: AdminGallery['gallery']; download_formats: DownloadFormat[]; gallery_photos: LinkRow[] | null
   }
   let watermark: Watermark = { enabled: false }
@@ -228,6 +231,8 @@ export async function getGallery(db: SupabaseClient, id: string): Promise<AdminG
     sessionDate: r.session_date,
     published: r.published,
     locale: r.locale,
+    style: parseGalleryStyle(r.style),
+    cover: parseGalleryCover(r.cover),
     watermark,
     gallery: r.gallery,
     downloadFormats: r.download_formats,
@@ -258,6 +263,27 @@ export async function listGalleryPhotos(db: SupabaseClient, galleryId: string): 
     isCover: false,
     usedElsewhere: false,
   }))
+}
+
+/** Guarda (o quita con `null`) el estilo de la galería. */
+export async function setGalleryStyle(db: SupabaseClient, id: string, style: GalleryStyle | null): Promise<{ ok: true } | { ok: false; code: 'not-found' | 'failed' }> {
+  const { data, error } = await db.from('galleries').update({ style }).eq('id', id).select('id')
+  if (error) return { ok: false, code: 'failed' }
+  return data && data.length > 0 ? { ok: true } : { ok: false, code: 'not-found' }
+}
+
+/** Guarda (o quita con `null`) la portada. La foto debe estar en la galería y lista; si no, `invalid`. */
+export async function setGalleryCover(db: SupabaseClient, id: string, cover: GalleryCover | null): Promise<{ ok: true } | { ok: false; code: 'not-found' | 'invalid' | 'failed' }> {
+  if (cover) {
+    const { data, error } = await db.from('gallery_photos').select('photo_id, photos!inner(status)').eq('gallery_id', id).eq('photo_id', cover.photoId)
+    if (error) return { ok: false, code: 'failed' }
+    const row = ((data ?? []) as unknown as { photos: { status: string } | { status: string }[] }[])[0]
+    const status = row ? (Array.isArray(row.photos) ? row.photos[0]?.status : row.photos?.status) : undefined
+    if (status !== 'ready') return { ok: false, code: 'invalid' }
+  }
+  const { data, error } = await db.from('galleries').update({ cover }).eq('id', id).select('id')
+  if (error) return { ok: false, code: 'failed' }
+  return data && data.length > 0 ? { ok: true } : { ok: false, code: 'not-found' }
 }
 
 // ---- Escritura ------------------------------------------------------------------

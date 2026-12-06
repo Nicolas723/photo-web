@@ -2,9 +2,12 @@ import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import { ExpiredNotice } from '@/components/gallery-private/ExpiredNotice'
+import { GalleryStyleFrame } from '@/components/gallery-private/GalleryStyleFrame'
 import { PasswordGate } from '@/components/gallery-private/PasswordGate'
 import type { DownloadablePhoto } from '@/components/gallery-private/DownloadPanel'
-import { PrivateGallery } from '@/components/gallery-private/PrivateGallery'
+import { PrivateGallery, type CoverHero } from '@/components/gallery-private/PrivateGallery'
+import { formatSessionDate } from '@/lib/gallery/session-date'
+import { parseGalleryCover, parseGalleryStyle } from '@/lib/gallery/style-schema'
 import type { Photo, ViewId } from '@/content/model'
 import { getPublishedSource } from '@/content/source'
 import { VIEW_IDS } from '@/content/model'
@@ -34,6 +37,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
   const state = galleryState(row, new Date())
   if (state === 'unpublished') notFound()
   const locale = row.locale === 'en' ? 'en' : 'es'
+  const style = parseGalleryStyle(row.style)
 
   if (state === 'expired') {
     const { footer } = await getPublishedSource().getSettings()
@@ -46,10 +50,11 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
 
   const access = await requireGalleryAccess(token)
   if (!access) {
+    // La puerta solo usa los colores: portada, texto de portada y fecha se leen después de entrar.
     return (
-      <>
+      <GalleryStyleFrame style={style}>
         <PasswordGate action={enterGallery.bind(null, token)} locale={locale} />
-      </>
+      </GalleryStyleFrame>
     )
   }
 
@@ -59,9 +64,10 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
   const enabledViews = g.enabledViews?.filter((v) => VIEW_IDS.includes(v)) ?? []
   const views = enabledViews.length ? enabledViews : [...VIEW_IDS]
   const defaultView = g.defaultView && views.includes(g.defaultView) ? g.defaultView : views[0]
+  const cover = buildCover(parseGalleryCover(row.cover), photos)
   return (
-    <>
-            <PrivateGallery
+    <GalleryStyleFrame style={style}>
+      <PrivateGallery
         token={token}
         zipHost={zipHost()}
         clientName={row.client_name}
@@ -72,9 +78,23 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
         defaultView={defaultView}
         enabledViews={views}
         initialFavorites={initialFavorites}
+        cover={cover}
+        sessionDate={cover ? formatSessionDate(row.session_date, locale) : ''}
       />
-    </>
+    </GalleryStyleFrame>
   )
+}
+
+/** Portada lista para el cliente: reutiliza las fuentes firmadas de la foto (1600 y 2400). Si la foto ya no está lista, sin portada. */
+function buildCover(cover: ReturnType<typeof parseGalleryCover>, photos: Photo[]): CoverHero | null {
+  if (!cover) return null
+  const photo = photos.find((p) => p.id === cover.photoId)
+  const all = photo?.sources ?? []
+  if (!all.length) return null
+  const big = all.filter((s) => s.w >= 1600)
+  const sources = big.length ? big : all
+  const largest = sources[sources.length - 1]
+  return { src: largest.url, srcSet: sources.map((s) => `${s.url} ${s.w}w`).join(', '), text: cover.text, textColor: cover.textColor }
 }
 
 /** Host del endpoint S3 de R2: el service worker del ZIP solo descarga de él. */
