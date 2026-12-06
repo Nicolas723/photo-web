@@ -16,6 +16,7 @@ const COPY = {
     sending: 'Enviando…',
     thanks: 'Gracias. Te respondo pronto.',
     limited: 'Demasiados envíos seguidos. Intenta de nuevo en unos minutos.',
+    failed: 'No se pudo enviar el mensaje. Inténtalo de nuevo en unos minutos.',
     errors: {
       name: { required: 'Escribe tu nombre.', tooLong: 'El nombre es demasiado largo.' },
       email: { required: 'Escribe tu email.', invalid: 'Escribe un email válido.' },
@@ -31,6 +32,7 @@ const COPY = {
     sending: 'Sending…',
     thanks: "Thank you. I'll get back to you soon.",
     limited: 'Too many messages in a row. Please try again in a few minutes.',
+    failed: "Your message couldn't be sent. Please try again in a few minutes.",
     errors: {
       name: { required: 'Please enter your name.', tooLong: 'That name is too long.' },
       email: { required: 'Please enter your email.', invalid: 'Please enter a valid email.' },
@@ -83,6 +85,11 @@ export function ContactFormView({ projectTypes, locale, state, pending, action }
       {state && !state.ok && state.rateLimited && (
         <p role="alert" className="font-mono text-sm text-accent">
           {c.limited}
+        </p>
+      )}
+      {state && !state.ok && state.failed && (
+        <p role="alert" className="font-mono text-sm text-accent">
+          {c.failed}
         </p>
       )}
       <div className="grid gap-8 md:grid-cols-2">
