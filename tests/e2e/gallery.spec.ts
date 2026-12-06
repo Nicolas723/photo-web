@@ -95,7 +95,7 @@ test.describe('galerías privadas', () => {
     await page.goto(`/g/${token}`)
     await page.getByLabel('Contraseña').fill(code)
     await page.getByRole('button', { name: 'Entrar' }).click()
-    await expect(page.locator('button[data-flip-id]')).toHaveCount(2, { timeout: 30_000 })
+    await expect(page.locator('[data-flip-id]')).toHaveCount(2, { timeout: 30_000 })
   }
 
   test('admin crea y sube; el cliente entra, marca favorita y descarga; la actividad lo refleja', async ({ page, browser }) => {
@@ -139,7 +139,7 @@ test.describe('galerías privadas', () => {
       await expect(client.getByRole('alert').filter({ hasText: 'incorrecta' })).toBeVisible()
       await client.getByLabel('Contraseña').fill(code)
       await client.getByRole('button', { name: 'Entrar' }).click()
-      const photos = client.locator('button[data-flip-id]')
+      const photos = client.locator('[data-flip-id]')
       await expect(photos).toHaveCount(2, { timeout: 30_000 })
 
       // Imágenes firmadas, nunca el bucket público.
@@ -153,14 +153,18 @@ test.describe('galerías privadas', () => {
       // Favorita: pide el nombre y se ve con el filtro.
       await photos.first().click()
       const lightbox = client.getByRole('dialog').last()
-      await client.getByRole('button', { name: /Marcar foto \d+ como favorita/ }).first().click()
+      await lightbox.getByRole('button', { name: /Marcar foto \d+ como favorita/ }).click()
       await client.getByLabel('Tu nombre').fill('Ana')
       await client.getByRole('button', { name: 'Continuar' }).click()
-      await expect(client.getByRole('button', { name: /Marcar foto \d+ como favorita/ }).first()).toHaveAttribute('aria-pressed', 'true')
+      await expect(lightbox.getByRole('button', { name: /Marcar foto \d+ como favorita/ })).toHaveAttribute('aria-pressed', 'true')
 
-      // Descarga en formato web desde el pie del lightbox.
-      await client.getByLabel('Web (ligero)').check()
-      const [download] = await Promise.all([client.waitForEvent('download', { timeout: 60_000 }), client.locator('[data-download-run="single"]').click()])
+      // Descarga en formato para redes desde la barra bajo la foto (menú compacto).
+      // Con un solo formato disponible (fotos pequeñas sin JPG de impresión) el botón descarga directo; con varios abre un menú.
+      const downloadPromise = client.waitForEvent('download', { timeout: 60_000 })
+      await lightbox.getByRole('button', { name: /Descargar/ }).click()
+      const item = lightbox.getByRole('button', { name: 'Para redes sociales' })
+      if (await item.isVisible().catch(() => false)) await item.click()
+      const download = await downloadPromise
       expect(download.suggestedFilename().length).toBeGreaterThan(0)
       await download.cancel().catch(() => undefined)
 
@@ -186,10 +190,10 @@ test.describe('galerías privadas', () => {
       const client = await ctx.newPage()
       await enterGallery(client)
       await client.getByRole('button', { name: 'Seleccionar fotos' }).click()
-      const photos = client.locator('button[data-flip-id]')
+      const photos = client.locator('[data-flip-id]')
       await photos.nth(0).click()
       await photos.nth(1).click()
-      await client.getByLabel('Web (ligero)').first().check()
+      await client.getByLabel('Para redes sociales').first().check()
       const download = client.waitForEvent('download', { timeout: 20_000 }).catch(() => null)
       await client.locator('[data-download-run="bar"]').click()
       const d = await download

@@ -13,7 +13,7 @@ import { integrationEnv, photoRow } from './helpers'
 const env = integrationEnv()
 const input = (name: string, extra: Record<string, unknown> = {}) =>
   galleryInputSchema.parse({
-    clientName: name, expiresOn: null, published: false, locale: 'es',
+    clientName: name, expiresOn: null, sessionDate: null, published: false, locale: 'es',
     watermark: { enabled: false, text: '', opacityPct: 30, position: 'center' },
     gallery: { defaultView: 'grid', enabledViews: ['grid'] }, downloadFormats: ['original', 'web'], ...extra,
   })

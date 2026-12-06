@@ -21,7 +21,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 // La cabecera pública usa `mix-blend-difference` con texto claro: el color real es el inverso de lo que hay detrás
 // y axe no calcula los modos de mezcla (da 1.08:1 sobre Papel, donde se ve oscuro). Falso positivo confirmado de
 // `color-contrast` solo en este elemento: se audita aparte con el resto de reglas activas.
-const BLEND_HEADER = 'header.mix-blend-difference'
+const BLEND_HEADER = 'header .mix-blend-difference'
 
 type Violation = { id: string; impact?: string | null; nodes: { target: unknown[]; any: { message: string }[] }[] }
 
@@ -232,7 +232,7 @@ test.describe('a11y: panel y galerías', () => {
       await audit(client, 'puerta de contraseña')
       await client.getByLabel('Contraseña').fill(code)
       await client.getByRole('button', { name: 'Entrar' }).click()
-      const photos = client.locator('button[data-flip-id]')
+      const photos = client.locator('[data-flip-id]')
       await expect(photos).toHaveCount(1, { timeout: 30_000 })
       await audit(client, 'galería con sesión')
 

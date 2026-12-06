@@ -163,10 +163,17 @@ Todo lo visual sale de **design tokens**; los componentes nunca usan colores sue
 - **Preset por defecto:** `src/theme/presets.ts` (`CORTE_PRESET`). Ahí están los colores de las dos escenas (`grafito` y `papel`), el par tipográfico, el tamaño base, el radio, el espaciado, el ancho máximo, la intensidad de animación y la marca.
 - **Validación:** `src/theme/schema.ts`. Cualquier valor inválido (hex mal formado, tamaño fuera de rango…) se ignora y se usa el del preset, sin romper el sitio (`src/theme/resolve.ts`).
 - **Escenas:** cada sección se envuelve en `<Scene name="grafito" | "papel">`. Dentro, usa las clases semánticas `bg-bg`, `bg-surface`, `text-text`, `text-muted`, `text-accent`, `border-line` y `.display` para titulares.
-- **Tipografías:** pares en `src/theme/font-pairs.ts`; las familias se cargan en `src/theme/fonts.ts`.
+- **Tipografías:** pares en `src/theme/font-pairs.ts`; las familias se cargan en `src/theme/fonts.ts`. Ver "Tipografías y licencias" más abajo.
+- **Marca (logo y favicon):** en **Tema → Marca** se sube el logo (PNG, WebP o SVG, hasta 1 MB; se guarda como WebP) y, si quieres, otro para la escena clara; si falta, se usa el de la escena oscura. El logo sustituye al nombre del sitio en la cabecera y conserva sus colores. El **favicon** es un PNG casi cuadrado de al menos 180 px (se generan 32, 180 y 512 px). Como el resto del tema, se guarda como borrador hasta pulsar **Publicar**.
 - **Movimiento:** `none | subtle | normal | expressive` (`src/theme/motion.ts`). `prefers-reduced-motion` siempre desactiva cortina, marquees, cursor y parallax.
 
 Todo esto también se edita en el panel (sección Tema) con vista previa en vivo.
+
+## Tipografías y licencias
+
+- **Thunder** (titulares y subtítulos, variantes LC Medium y Bold): fuente gratuita (freeware) de Rajesh Rajput. Su licencia está en `src/theme/fonts/thunder/License.pdf`; los archivos `.woff2` se sirven desde el propio sitio.
+- **Archivo** (texto): licencia SIL Open Font License (OFL), cargada con `next/font/google`.
+- Otras familias de los pares del tema (Fraunces, Inter Tight, Anton, JetBrains Mono) también son OFL.
 
 ## Idiomas
 
@@ -193,14 +200,20 @@ Para entregar las fotos de una sesión a un cliente sin que nada quede público.
 
 ### Crear una galería
 
-1. **Galerías → Nueva galería.** Escribe el nombre del cliente y, si quieres, la fecha de caducidad, el idioma, la marca de agua, las vistas y los formatos de descarga permitidos. Se crea como borrador.
+1. **Galerías → Nueva galería.** Escribe el nombre del cliente y, si quieres, la fecha de la sesión, la fecha de caducidad, el idioma, la marca de agua, las vistas y los formatos de descarga permitidos. Se crea como borrador.
 2. Si dejas la contraseña vacía, el sistema genera un **código de acceso y te lo muestra una sola vez**. Cópialo y guárdalo antes de cerrar el aviso: no se vuelve a ver (si se pierde, usa "Restablecer contraseña" para generar uno nuevo).
 3. En la pestaña **Datos** copia el **enlace de la galería** (`/g/…`) y márcala como **Publicada**: hasta entonces el enlace no funciona.
 4. Manda al cliente el enlace y el código por separado.
 
+### Estilo, portada y fecha de sesión
+
+- **Estilo:** colores de fondo (liso o **degradado** de dos colores en tres direcciones), de texto y de acento para la galería del cliente. Sin estilo, la galería se ve como siempre.
+- **Portada:** una foto de la galería con un texto y su color, a pantalla casi completa. **Solo se ve después de entrar con la contraseña**; la puerta de acceso lleva únicamente los colores.
+- **Fecha de la sesión (opcional):** se muestra sobre la portada, escrita en el idioma de la galería ("14 de marzo de 2026").
+
 ### Fotos y límite
 
-En la pestaña **Fotos** se suben varias a la vez (arrastrando o con el selector). Cada galería admite un máximo de fotos (50 por defecto); el contador "Fotos de la galería (n/50)" lo muestra. Las fotos de una galería no aparecen en el portafolio ni en ningún sitio público.
+En la pestaña **Fotos** se suben varias a la vez (arrastrando o con el selector); se ven en una cuadrícula. Cada galería admite un máximo de fotos (50 por defecto); el contador "Fotos de la galería (n/50)" lo muestra. Las fotos de una galería no aparecen en el portafolio ni en ningún sitio público.
 
 ### Caducidad
 
@@ -208,11 +221,11 @@ La fecha de caducidad se cuenta en **hora de Colombia**: la galería sigue abier
 
 ### Marca de agua
 
-Si la activas, las previsualizaciones que ve el cliente llevan el texto que elijas (posición y opacidad ajustables). **Los originales nunca la llevan.** Si cambias la marca después de subir fotos, aparece el aviso "Previsualizaciones desactualizadas": pulsa **Regenerar previsualizaciones** antes de publicar, para que ninguna foto se vea con la marca anterior o sin marca. En una galería que **ya está publicada**, regenera las previsualizaciones justo después de cambiar la marca de agua.
+Si la activas, las previsualizaciones que ve el cliente llevan un **texto** o una **imagen** (un PNG con transparencia de hasta 1 MB, por ejemplo tu logotipo o firma), con posición y opacidad ajustables, y tamaño en el caso de la imagen. **Los originales nunca la llevan.** Si cambias la marca después de subir fotos, aparece el aviso "Previsualizaciones desactualizadas": pulsa **Regenerar previsualizaciones** antes de publicar, para que ninguna foto se vea con la marca anterior o sin marca. En una galería que **ya está publicada**, regenera las previsualizaciones justo después de cambiar la marca de agua.
 
 ### Descargas
 
-El cliente puede descargar en tres formatos (tú eliges cuáles permitir): **Original**, **Alta calidad** (JPEG) y **Web** (ligero). Una foto se descarga directamente; varias se empaquetan en un **ZIP que se arma en el navegador del cliente**, sin pasar por el servidor. En navegadores que no permiten descargas en streaming el ZIP se arma en memoria y tiene un tope de tamaño; el aviso se muestra en pantalla.
+El cliente puede descargar en tres formatos (tú eliges cuáles permitir): **Para impresión** (JPEG de alta calidad), **Para redes sociales** (ligero) y **Original** (opcional, el archivo tal cual se subió; no se ofrece por defecto). En el visor, el corazón de favorita y un menú compacto de descarga van justo bajo la foto; las miniaturas también llevan su corazón. Una foto se descarga directamente; varias se empaquetan en un **ZIP que se arma en el navegador del cliente**, sin pasar por el servidor. En navegadores que no permiten descargas en streaming el ZIP se arma en memoria y tiene un tope de tamaño; el aviso se muestra en pantalla.
 
 ### Favoritas
 
