@@ -99,8 +99,8 @@ export function HomeBuilder({ initial, dropped = 0, photos, mediaBaseUrl, projec
   }
 
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_1fr]">
-      <div ref={root} className="grid content-start gap-6">
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] [&>*]:min-w-0">
+      <div ref={root} className="grid min-w-0 content-start grid-cols-[minmax(0,1fr)] gap-6">
         {dropped > 0 && (
           <p role="alert" className="border border-accent p-3 font-mono text-sm text-accent">
             Hay {dropped} secciones con datos no válidos que se perderán al guardar.

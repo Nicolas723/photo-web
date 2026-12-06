@@ -33,7 +33,7 @@ function Item({ id, index, total, label, onMove, children }: ItemProps) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex flex-wrap items-center gap-3 border border-line bg-bg p-3 ${isDragging ? 'relative z-10 opacity-80' : ''}`}
+      className={`flex min-w-0 flex-wrap items-center gap-3 border border-line bg-bg p-3 ${isDragging ? 'relative z-10 opacity-80' : ''}`}
     >
       <button
         type="button"
@@ -138,7 +138,7 @@ export function SortableList<T>({ items, getId, renderItem, onReorder, label, ge
     <div ref={root}>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <ul aria-label={label} className="grid gap-2">
+          <ul aria-label={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
             {items.map((item, i) => (
               <Item
                 key={getId(item)}

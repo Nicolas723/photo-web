@@ -105,7 +105,7 @@ export function ThemeEditor({ initial, onSave, previewPath = '/' }: Props) {
   }
 
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,26rem)_1fr]">
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] [&>*]:min-w-0">
       <div className="grid content-start gap-8">
         <fieldset className="grid gap-2">
           <legend className={label}>Preset</legend>

@@ -22,7 +22,7 @@ export function ContactEditorView({ initial, state, pending, action, saves = 0 }
   const errors = errorsOf(state)
   const [types, setTypes] = useState(() => withIds(parseSentList<Lt>(sent, 'projectTypes', initial.projectTypes)))
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_1fr]">
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] [&>*]:min-w-0">
       <form action={action} noValidate className="grid gap-8">
         <FormStatus state={state} okText="Borrador guardado. Publícalo con la barra inferior." />
         <div className="grid gap-1">
