@@ -18,6 +18,7 @@ import {
 import { galleryCoverSchema, galleryStyleSchema } from '@/lib/gallery/style-schema'
 import { createDraftProject } from '@/server/admin/to-portfolio'
 import { CATEGORIES, type Category } from '@/content/model'
+import { confirmWatermarkImageFor } from '@/server/admin/watermark-image'
 import { r2Storage } from '@/server/media/storage'
 
 // Los cambios de galerías son privados: no invalidan la caché `content` del sitio público.
@@ -58,12 +59,14 @@ export async function saveGallery(_prev: SaveGalleryState, formData: FormData): 
   if (!parsed.success) return { ok: false, errors: galleryIssuesToErrors(parsed.error), values }
 
   if (!id) {
+    // La imagen de marca se sube a una galería que ya existe: al crear solo hay marca de texto.
+    if (parsed.data.watermark.enabled && parsed.data.watermark.kind === 'image') return { ok: false, errors: { watermark: 'invalid' }, values }
     const r = await createGallery(auth.db, parsed.data)
     if (!r.ok) return { ok: false, errors: { form: 'failed' }, values }
     // El código va solo en la respuesta (la UI lo muestra una vez); `values` no lo contiene.
     return { ok: true, id: r.id, created: true, accessCode: r.accessCode, watermarkChanged: false, values }
   }
-  const r = await updateGallery(auth.db, id, parsed.data)
+  const r = await updateGallery(auth.db, id, parsed.data, r2Storage)
   if (!r.ok) return { ok: false, errors: { form: r.code }, values }
   return { ok: true, id, created: false, accessCode: null, watermarkChanged: r.watermarkChanged, values }
 }
@@ -117,6 +120,20 @@ export async function createDraftProjectForPortfolio(
   if (!parsed.success) return { ok: false, error: 'invalid' }
   const r = await createDraftProject(auth.db, parsed.data)
   return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.code }
+}
+
+/**
+ * Segundo paso de la subida de la imagen de marca: verifica el PNG subido, guarda la marca de la galería y
+ * borra la imagen anterior. Una imagen inválida se borra del almacenamiento.
+ */
+export async function confirmWatermarkImage(
+  galleryId: string,
+  key: string,
+  settings: { opacityPct: number; scalePct: number; position: 'center' | 'bottom-right' | 'tiled' },
+): Promise<{ ok: true; key: string } | { ok: false; error: 'unauthorized' | 'forbidden' | 'invalid' | 'not-found' | 'failed' }> {
+  const auth = await requireAdminAction()
+  if (!auth.ok) return { ok: false, error: auth.error }
+  return confirmWatermarkImageFor(auth.db, r2Storage, galleryId, key, settings)
 }
 
 /** Guarda el estilo (colores y degradado) de la galería; `null` lo quita. */

@@ -8,6 +8,7 @@ import { DOWNLOAD_FORMATS, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } fro
 import { DEFAULT_DOWNLOAD_FORMATS, FORMAT_HINTS, FORMAT_LABELS } from '@/lib/gallery/formats'
 import type { AdminGallery } from '@/server/admin/galleries'
 import { AccessCodeDialog } from './GalleryAccess'
+import { WatermarkFieldset, type ConfirmWatermark } from './WatermarkFieldset'
 
 const field =
   'w-full border-b border-line bg-transparent py-2 text-lg outline-none transition-colors focus-visible:border-accent aria-[invalid=true]:border-accent'
@@ -29,9 +30,11 @@ type ViewProps = {
   state: SaveGalleryState
   pending: boolean
   action: (formData: FormData) => void
+  confirmWatermark?: ConfirmWatermark
+  watermarkImageUrl?: string
 }
 
-export function GalleryFormView({ gallery, state, pending, action }: ViewProps) {
+export function GalleryFormView({ gallery, state, pending, action, confirmWatermark, watermarkImageUrl }: ViewProps) {
   const form = useRef<HTMLFormElement>(null)
   const errors = state && !state.ok ? state.errors : {}
   const sent = state?.values
@@ -41,7 +44,6 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
     return typeof v === 'string' ? v : ''
   }
   const checked = (k: string, fallback: boolean | undefined) => (sent ? k in sent : fallback)
-  const wm = gallery?.watermark
   const staleWarning = !!gallery && gallery.watermark.enabled && gallery.staleCount > 0
   const [enabledViews, setEnabledViews] = useState<ViewId[]>(() =>
     sent ? (([] as string[]).concat(sent.enabledViews ?? []) as ViewId[]) : (gallery?.gallery.enabledViews ?? ['grid']),
@@ -164,50 +166,7 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
         </div>
       )}
 
-      <fieldset className="grid gap-4 border border-line p-4" aria-describedby={wmErr ? 'gf-wm-err' : undefined}>
-        <legend className={`${label} px-2`}>Marca de agua (solo en las previsualizaciones)</legend>
-        <label className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" name="wmEnabled" defaultChecked={checked('wmEnabled', wm?.enabled)} />
-          Activar marca de agua
-        </label>
-        <div className="grid gap-6 md:grid-cols-3">
-          <div className="grid gap-1">
-            <label htmlFor="gf-wm-text" className={label}>
-              Texto
-            </label>
-            <input id="gf-wm-text" name="wmText" maxLength={60} defaultValue={val('wmText', wm?.enabled && 'text' in wm ? wm.text : '')} aria-invalid={wmErr ? true : undefined} aria-describedby={wmErr ? 'gf-wm-err' : undefined} className={field} />
-          </div>
-          <div className="grid gap-1">
-            <label htmlFor="gf-wm-opacity" className={label}>
-              Opacidad (10–60 %)
-            </label>
-            <input
-              id="gf-wm-opacity"
-              name="wmOpacity"
-              inputMode="decimal"
-              defaultValue={val('wmOpacity', wm?.enabled ? Math.round(wm.opacity * 100) : 30)}
-              aria-invalid={wmErr ? true : undefined}
-              aria-describedby={wmErr ? 'gf-wm-err' : undefined}
-              className={field}
-            />
-          </div>
-          <div className="grid gap-1">
-            <label htmlFor="gf-wm-pos" className={label}>
-              Posición
-            </label>
-            <select id="gf-wm-pos" name="wmPosition" defaultValue={val('wmPosition', wm?.enabled ? wm.position : 'center')} className={field}>
-              <option value="center">Centro</option>
-              <option value="bottom-right">Esquina inferior derecha</option>
-              <option value="tiled">En mosaico</option>
-            </select>
-          </div>
-        </div>
-        {wmErr && (
-          <p id="gf-wm-err" className="font-mono text-sm text-accent">
-            Con la marca activada hace falta un texto (hasta 60 caracteres) y una opacidad entre 10 y 60.
-          </p>
-        )}
-      </fieldset>
+      <WatermarkFieldset gallery={gallery} val={val} checked={checked} wmErr={!!wmErr} confirmWatermark={confirmWatermark} imageUrl={watermarkImageUrl} formRef={form} />
 
       <fieldset className="grid gap-4 border border-line p-4" aria-describedby={viewErr ? 'gf-views-err' : undefined}>
         <legend className={`${label} px-2`}>Vistas de la galería</legend>
@@ -296,9 +255,13 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
 export function GalleryForm({
   gallery,
   action,
+  confirmWatermark,
+  watermarkImageUrl,
 }: {
   gallery?: AdminGallery
   action: (prev: SaveGalleryState, formData: FormData) => Promise<SaveGalleryState>
+  confirmWatermark?: ConfirmWatermark
+  watermarkImageUrl?: string
 }) {
   const router = useRouter()
   // El código de acceso vive solo aquí, hasta que se cierra el diálogo; nunca en el estado de la acción.
@@ -331,7 +294,7 @@ export function GalleryForm({
   }
   return (
     <>
-      <GalleryFormView key={version} gallery={gallery} state={state} pending={pending} action={run} />
+      <GalleryFormView key={version} gallery={gallery} state={state} pending={pending} action={run} confirmWatermark={confirmWatermark} watermarkImageUrl={watermarkImageUrl} />
       {code && <AccessCodeDialog code={code} onClose={() => setCode(null)} />}
     </>
   )

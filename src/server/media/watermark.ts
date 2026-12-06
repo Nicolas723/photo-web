@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse as parseFont, type Font } from 'opentype.js'
+import sharp, { type OverlayOptions } from 'sharp'
 import { z } from 'zod'
 
 // Caracteres de control (NUL, saltos de línea, DEL…): no pintan nada y pueden romper el SVG.
@@ -34,12 +35,26 @@ export const watermarkSchema = z.union([z.object({ enabled: z.literal(false) }),
 export type Watermark = z.infer<typeof watermarkSchema>
 type TextWatermark = z.infer<typeof textWatermarkSchema>
 
-/** La marca de agua en imagen aún no se compone (Task 5): se rechaza en vez de omitirla en silencio. */
+/** `watermarkSvg` solo dibuja texto: la variante de imagen se compone con `watermarkImageOverlays`. Falla cerrado. */
 export class UnsupportedWatermarkError extends Error {
   constructor() {
-    super('La marca de agua en imagen todavía no está soportada.')
+    super('La marca de agua en imagen no se dibuja como SVG.')
     this.name = 'UnsupportedWatermarkError'
   }
+}
+
+/** No se pudo cargar o decodificar la imagen de la marca: la previsualización no debe salir sin marca. */
+export class WatermarkImageError extends Error {
+  constructor() {
+    super('No se pudo cargar la imagen de la marca de agua.')
+    this.name = 'WatermarkImageError'
+  }
+}
+
+export type ImageWatermark = z.infer<typeof imageWatermarkSchema>
+
+export function isImageWatermark(w: Watermark): w is ImageWatermark {
+  return w.enabled && 'kind' in w && w.kind === 'image'
 }
 
 export class InvalidWatermarkError extends Error {
@@ -117,6 +132,44 @@ function textPath(text: string, x: number, y: number, size: number, anchor: 'mid
     pen += advances[i]
   })
   return `<path d="${d}" fill="${fill}" fill-opacity="${opacity}"/>`
+}
+
+/**
+ * Capas para componer la imagen de la marca sobre una previsualización de w×h: el PNG se escala a
+ * `scale × w`, se le aplica la opacidad (al canal alfa) y se coloca según la posición; `tiled` lo repite
+ * en cuadrícula con separación. Lanza `WatermarkImageError` si el PNG no se puede leer (falla cerrado).
+ */
+export async function watermarkImageOverlays(
+  w: number,
+  h: number,
+  wm: ImageWatermark,
+  image: Buffer,
+): Promise<OverlayOptions[]> {
+  try {
+    const targetW = Math.max(8, Math.round(w * wm.scale))
+    const { data, info } = await sharp(image, { limitInputPixels: 16_000_000 })
+      .resize({ width: targetW, height: Math.max(8, Math.round(h * 0.9)), fit: 'inside' })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    for (let i = 3; i < data.length; i += 4) data[i] = Math.round(data[i] * wm.opacity)
+    const tile = await sharp(data, { raw: info }).png().toBuffer()
+    if (wm.position === 'center') {
+      return [{ input: tile, left: Math.max(0, Math.round((w - info.width) / 2)), top: Math.max(0, Math.round((h - info.height) / 2)) }]
+    }
+    if (wm.position === 'bottom-right') {
+      const margin = Math.round(Math.min(w, h) * 0.03)
+      return [{ input: tile, left: Math.max(0, w - info.width - margin), top: Math.max(0, h - info.height - margin) }]
+    }
+    const gap = Math.round(info.width * 0.6)
+    const padded = await sharp(tile)
+      .extend({ right: gap, bottom: gap, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png()
+      .toBuffer()
+    return [{ input: padded, tile: true, gravity: 'northwest' }]
+  } catch {
+    throw new WatermarkImageError()
+  }
 }
 
 /**

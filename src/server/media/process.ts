@@ -1,6 +1,6 @@
 import 'server-only'
 import exifr from 'exifr'
-import sharp, { type OutputInfo } from 'sharp'
+import sharp, { type OutputInfo, type OverlayOptions } from 'sharp'
 import type { Exif } from '@/content/model'
 import { availableWidths } from '@/lib/photo-src'
 import {
@@ -12,7 +12,7 @@ import {
   publicDerivativeKey,
 } from './keys'
 import type { MediaStorage } from './storage'
-import { type Watermark, watermarkSvg } from './watermark'
+import { isImageWatermark, type Watermark, WatermarkImageError, watermarkImageOverlays, watermarkSvg } from './watermark'
 
 // Planes gratuitos: una foto por invocación, sin concurrencia ni caché de sharp.
 sharp.concurrency(1)
@@ -145,7 +145,7 @@ export async function processPhoto(
   const publicKeys: string[] = []
   const privateKeys: string[] = []
   let storedBytes = original.length
-  const encode = async (fn: () => Promise<Buffer>): Promise<Buffer> => {
+  const encode = async <T,>(fn: () => Promise<T>): Promise<T> => {
     try {
       return await fn()
     } catch (e) {
@@ -159,15 +159,27 @@ export async function processPhoto(
 
   const gallery = opts.target === 'gallery'
   if (gallery) {
+    // La imagen de la marca se lee del almacenamiento privado una sola vez por foto. Sin ella (o ilegible)
+    // se lanza WatermarkImageError: nunca se escribe una previsualización sin la marca prevista.
+    const wm = opts.watermark
+    let wmImage: Buffer | null = null
+    if (wm && isImageWatermark(wm)) {
+      wmImage = await storage.get('private', wm.key)
+      if (!wmImage || wmImage.length === 0) throw new WatermarkImageError()
+    }
     const fit = GALLERY_PREVIEW_WIDTHS.filter((w) => w <= width)
     for (const w of fit.length ? fit : [GALLERY_PREVIEW_WIDTHS[0]]) {
       const key = galleryPreviewKey(input.photoId, w)
+      const resized = await encode(() => fromMid().resize({ width: w, withoutEnlargement: true }).raw().toBuffer({ resolveWithObject: true }))
+      let layers: OverlayOptions[] = []
+      if (wm && isImageWatermark(wm)) {
+        layers = await watermarkImageOverlays(resized.info.width, resized.info.height, wm, wmImage!)
+      } else if (wm?.enabled) {
+        layers = [{ input: watermarkSvg(resized.info.width, resized.info.height, wm) }]
+      }
       const preview = await encode(async () => {
-        const resized = await fromMid().resize({ width: w, withoutEnlargement: true }).raw().toBuffer({ resolveWithObject: true })
         let img = sharp(resized.data, { raw: resized.info })
-        if (opts.watermark?.enabled) {
-          img = img.composite([{ input: watermarkSvg(resized.info.width, resized.info.height, opts.watermark) }])
-        }
+        if (layers.length) img = img.composite(layers)
         return img.webp({ quality: 78 }).toBuffer()
       })
       await storage.put('private', key, preview, 'image/webp', GALLERY_PREVIEW_CACHE_CONTROL)

@@ -20,8 +20,8 @@ import { sweepAbandonedUploads } from '@/server/admin/sweep'
 import { hasBackend } from '@/server/env'
 import { galleryPreviewKey } from '@/server/media/keys'
 import { r2Storage } from '@/server/media/storage'
-import { presignDownload } from '@/server/r2'
-import { createDraftProjectForPortfolio, removeGalleryPhoto, reorderGalleryPhotos, saveGallery, saveGalleryCover, saveGalleryStyle } from '../actions'
+import { presignDownload, presignView } from '@/server/r2'
+import { confirmWatermarkImage, createDraftProjectForPortfolio, removeGalleryPhoto, reorderGalleryPhotos, saveGallery, saveGalleryCover, saveGalleryStyle } from '../actions'
 
 type Tab = 'datos' | 'diseno' | 'fotos' | 'actividad'
 const TABS: { key: Tab; label: string }[] = [
@@ -46,13 +46,18 @@ async function Edit({ params, searchParams }: { params: Promise<{ id: string }>;
   let body: React.ReactNode
   if (tab === 'datos') {
     const origin = await siteOrigin()
+    // Vista previa solo para el panel: URL firmada y temporal del bucket privado (a los visitantes nunca se sirve).
+    const wmImageUrl =
+      gallery.watermark.enabled && 'kind' in gallery.watermark && gallery.watermark.kind === 'image'
+        ? await presignView(gallery.watermark.key, 900).catch(() => undefined)
+        : undefined
     body = (
       <div className="grid gap-10">
         <div className="grid max-w-3xl gap-6">
           <GalleryLink origin={origin} token={gallery.token} />
           <ResetPassword galleryId={id} />
         </div>
-        <GalleryForm gallery={gallery} action={saveGallery} />
+        <GalleryForm gallery={gallery} action={saveGallery} confirmWatermark={confirmWatermarkImage} watermarkImageUrl={wmImageUrl} />
         <DeleteGallery galleryId={id} clientName={gallery.clientName} />
       </div>
     )

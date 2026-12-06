@@ -9,7 +9,8 @@ import { photoObjectKeys, type ProjectPhoto } from '@/server/admin/project-photo
 import { generateAccessCode, hashPassword } from '@/server/galleries/password'
 import { generateToken } from '@/server/galleries/token'
 import type { MediaStorage } from '@/server/media/storage'
-import { normalizeWatermark, parseWatermark, watermarkHash, type Watermark } from '@/server/media/watermark'
+import { deleteReplacedWatermarkImage, watermarkKeyBelongsTo } from '@/server/admin/watermark-image'
+import { isImageWatermark, normalizeWatermark, parseWatermark, watermarkHash, type Watermark } from '@/server/media/watermark'
 
 export { SITE_TIMEZONE, ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
 
@@ -43,6 +44,12 @@ export const galleryInputSchema = z
       /** Porcentaje 10–60 (se guarda como 0,1–0,6). */
       opacityPct: z.number(),
       position: z.enum(['center', 'bottom-right', 'tiled']),
+      /** Tipo de marca; sin él es de texto (compatibilidad). */
+      kind: z.enum(['text', 'image']).optional(),
+      /** Clave del PNG ya verificado (solo `image`). */
+      key: z.string().max(300).optional(),
+      /** Tamaño 10–60 % del ancho de la foto (solo `image`). */
+      scalePct: z.number().optional(),
     }),
     gallery: z.object({ defaultView: viewId, enabledViews: z.array(viewId).min(1) }),
     downloadFormats: z.array(z.enum(DOWNLOAD_FORMATS)).min(1),
@@ -65,6 +72,9 @@ export type GalleryInput = z.output<typeof galleryInputSchema>
 
 function parseWatermarkInput(w: GalleryInput['watermark']): Watermark | null {
   try {
+    if (w.kind === 'image') {
+      return parseWatermark({ enabled: true, kind: 'image', key: w.key ?? '', opacity: w.opacityPct / 100, scale: (w.scalePct ?? 30) / 100, position: w.position })
+    }
     return parseWatermark({ enabled: true, text: w.text, opacity: w.opacityPct / 100, position: w.position })
   } catch {
     return null
@@ -95,6 +105,9 @@ export function parseGalleryForm(f: FormData, opts: { allowPassword: boolean }):
       text: str(f, 'wmText'),
       opacityPct: str(f, 'wmOpacity').trim() ? parseSpanishNumber(str(f, 'wmOpacity')) : 30,
       position: str(f, 'wmPosition') || 'center',
+      kind: str(f, 'wmKind') === 'image' ? 'image' : 'text',
+      key: str(f, 'wmKey'),
+      scalePct: str(f, 'wmScale').trim() ? parseSpanishNumber(str(f, 'wmScale')) : 30,
     },
     gallery: { defaultView: str(f, 'defaultView'), enabledViews: f.getAll('enabledViews').map(String) },
     downloadFormats: f.getAll('downloadFormats').map(String),
@@ -311,16 +324,33 @@ export async function createGallery(db: SupabaseClient, input: GalleryInput): Pr
   return { ok: false, code: 'failed' }
 }
 
-export type UpdateGalleryResult = { ok: true; watermarkChanged: boolean } | { ok: false; code: 'not-found' | 'failed' }
+export type UpdateGalleryResult = { ok: true; watermarkChanged: boolean } | { ok: false; code: 'not-found' | 'failed' | 'invalid' }
 
-export async function updateGallery(db: SupabaseClient, id: string, input: GalleryInput): Promise<UpdateGalleryResult> {
+/**
+ * Con una marca en imagen, la clave debe ser la ya verificada y guardada por `confirmWatermarkImage`
+ * (el formulario no puede apuntar a otro objeto). `storage` permite borrar la imagen que deja de usarse.
+ */
+export async function updateGallery(db: SupabaseClient, id: string, input: GalleryInput, storage?: MediaStorage): Promise<UpdateGalleryResult> {
   const current = await db.from('galleries').select('watermark').eq('id', id).maybeSingle()
   if (current.error) return { ok: false, code: 'failed' }
   if (!current.data) return { ok: false, code: 'not-found' }
   const row = toRow(input)
+  const beforeRaw = (current.data as { watermark: unknown }).watermark
+  if (isImageWatermark(row.watermark)) {
+    let saved: Watermark | null = null
+    try {
+      saved = parseWatermark(beforeRaw)
+    } catch {
+      // sin marca válida guardada: no hay imagen verificada
+    }
+    if (!saved || !isImageWatermark(saved) || saved.key !== row.watermark.key || !watermarkKeyBelongsTo(id, row.watermark.key)) {
+      return { ok: false, code: 'invalid' }
+    }
+  }
   const { error } = await db.from('galleries').update(row).eq('id', id)
   if (error) return { ok: false, code: 'failed' }
-  const before = JSON.stringify(normalizeWm((current.data as { watermark: unknown }).watermark))
+  if (storage) await deleteReplacedWatermarkImage(storage, id, beforeRaw, row.watermark)
+  const before = JSON.stringify(normalizeWm(beforeRaw))
   return { ok: true, watermarkChanged: before !== JSON.stringify(normalizeWm(row.watermark)) }
 }
 

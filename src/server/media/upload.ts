@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { PhotoRow } from '../db/types'
 import { originalKey } from './keys'
 import { MediaProcessingError, processPhoto } from './process'
-import { InvalidWatermarkError, parseWatermark, watermarkHash, type Watermark } from './watermark'
+import { InvalidWatermarkError, parseWatermark, WatermarkImageError, watermarkHash, type Watermark } from './watermark'
 import type { MediaStorage } from './storage'
 import { checkUploadAllowed, getUsage, recordWriteOps, type UsageSnapshot } from './usage'
 
@@ -231,6 +231,11 @@ export async function processUpload(
     if (err instanceof InvalidWatermarkError) {
       console.error(`[upload] photo=${photoId} ${err.name}`)
       await fail('La marca de agua de la galería no es válida: corrígela en los ajustes de la galería y reintenta.')
+      return { status: 500, error: 'internal' }
+    }
+    if (err instanceof WatermarkImageError) {
+      console.error(`[upload] photo=${photoId} ${err.name}`)
+      await fail('No se pudo cargar la imagen de la marca de agua: súbela de nuevo en los ajustes de la galería y reintenta.')
       return { status: 500, error: 'internal' }
     }
     const e = err instanceof Error ? err : new Error('desconocido')
