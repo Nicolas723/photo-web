@@ -14,6 +14,7 @@ import { getContentSource, getPublishedSource, isDraftPreview } from '@/content/
 import { LOCALES, isLocale, isLocaleEnabled } from '@/i18n/config'
 import { t } from '@/i18n/localize'
 import { siteUrl } from '@/lib/seo/urls'
+import { brandIcons } from '@/theme/brand-icons'
 import { fontVariableClasses } from '@/theme/fonts'
 
 export async function generateStaticParams() {
@@ -25,11 +26,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Promise<Metadata> {
   const { lang } = await params
   // Metadatos globales siempre desde lo publicado (nunca borradores).
-  const settings = await getPublishedSource().getSettings()
+  const [settings, theme] = await Promise.all([getPublishedSource().getSettings(), getPublishedSource().getTheme()])
   return {
     metadataBase: new URL(siteUrl()),
     title: { default: settings.siteName, template: `%s — ${settings.siteName}` },
     description: t(settings.footer.tagline, isLocale(lang) ? lang : 'es'),
+    icons: brandIcons(theme.brand),
   }
 }
 
@@ -53,7 +55,7 @@ export default async function LangLayout({ children, params }: LayoutProps<'/[la
         <MotionProvider intensity={theme.motion.intensity}>
           <CurtainProvider>
             <SmoothScroll />
-            <SiteHeader settings={settings} locale={lang} />
+            <SiteHeader settings={settings} locale={lang} brand={theme.brand} />
             {children}
             <SiteFooter settings={settings} locale={lang} />
             <ViewCursor locale={lang} />

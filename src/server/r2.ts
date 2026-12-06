@@ -3,6 +3,7 @@ import {
   CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
@@ -159,4 +160,19 @@ export async function copyObject(srcKey: string, dstKey: string): Promise<void> 
       CopySource: `${bucket}/${srcKey.split('/').map(encodeURIComponent).join('/')}`,
     }),
   )
+}
+
+/** Lista objetos por prefijo (paginado, con tope total `maxKeys`). Devuelve clave y fecha de modificación. */
+export async function listObjects(bucket: Bucket, prefix: string, maxKeys = 2000): Promise<{ key: string; lastModified: Date | null }[]> {
+  const env = requireEnv()
+  const out: { key: string; lastModified: Date | null }[] = []
+  let token: string | undefined
+  do {
+    const res = await r2Client().send(
+      new ListObjectsV2Command({ Bucket: bucketName(env, bucket), Prefix: prefix, ContinuationToken: token, MaxKeys: Math.min(1000, maxKeys - out.length) }),
+    )
+    for (const o of res.Contents ?? []) if (o.Key) out.push({ key: o.Key, lastModified: o.LastModified ?? null })
+    token = res.IsTruncated ? res.NextContinuationToken : undefined
+  } while (token && out.length < maxKeys)
+  return out
 }

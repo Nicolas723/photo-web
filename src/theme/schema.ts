@@ -1,7 +1,17 @@
 import { z } from 'zod'
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
-const url = z.string().url().nullable()
+/**
+ * Las URLs de marca solo pueden apuntar a `<base de medios>/brand/...` (nunca a `brand/tmp/`):
+ * cualquier otra cosa cae al valor por defecto (null). La base se lee al validar.
+ */
+export function isBrandUrl(v: string): boolean {
+  const base = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? '').replace(/\/+$/, '')
+  if (!base || !v.startsWith(`${base}/brand/`)) return false
+  const rest = v.slice(base.length)
+  return !rest.includes('..') && !rest.startsWith('/brand/tmp/') && /^\/brand\/[A-Za-z0-9._-]+$/.test(rest)
+}
+const brandUrl = z.string().url().refine(isBrandUrl).nullable()
 
 const scene = {
   bg: hex,
@@ -23,7 +33,13 @@ export const themeLeafSchemas = {
     maxWidth: z.number().min(960).max(2400),
   },
   motion: { intensity: z.enum(['none', 'subtle', 'normal', 'expressive']) },
-  brand: { name: z.string().min(1).max(80), logoUrl: url, faviconUrl: url },
+  brand: {
+    name: z.string().min(1).max(80),
+    logoUrl: brandUrl,
+    logoLightUrl: brandUrl,
+    faviconUrl: brandUrl,
+    favicon: z.object({ s32: z.string().refine(isBrandUrl), s180: z.string().refine(isBrandUrl), s512: z.string().refine(isBrandUrl) }).nullable(),
+  },
 } as const
 
 export type LeafSchemaTree = { [k: string]: z.ZodType | LeafSchemaTree }

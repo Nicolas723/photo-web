@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveTheme } from '@/theme/resolve'
 import { CORTE_PRESET } from '@/theme/presets'
 
+afterEach(() => vi.unstubAllEnvs())
 describe('resolveTheme', () => {
   it('devuelve el preset con null/undefined/basura', () => {
     for (const v of [null, undefined, 42, 'x', []]) expect(resolveTheme(v)).toEqual(CORTE_PRESET)
@@ -29,7 +30,9 @@ describe('resolveTheme', () => {
   })
 
   it('acepta logo null y url válida', () => {
-    expect(resolveTheme({ brand: { logoUrl: 'https://x.test/l.svg' } }).brand.logoUrl).toBe('https://x.test/l.svg')
+    vi.stubEnv('NEXT_PUBLIC_MEDIA_BASE_URL', 'https://x.test')
+    expect(resolveTheme({ brand: { logoUrl: 'https://x.test/brand/l.webp' } }).brand.logoUrl).toBe('https://x.test/brand/l.webp')
+    expect(resolveTheme({ brand: { logoUrl: 'https://x.test/l.svg' } }).brand.logoUrl).toBeNull()
     expect(resolveTheme({ brand: { logoUrl: 5 } }).brand.logoUrl).toBeNull()
   })
 

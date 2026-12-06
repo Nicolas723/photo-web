@@ -5,7 +5,7 @@ import { fetchTheme } from '@/server/content/queries'
 import { getAdminDb } from '@/server/admin/dal'
 import { readDraftRevision } from '@/server/admin/drafts'
 import { hasBackend } from '@/server/env'
-import { saveThemeDraft } from './actions'
+import { finalizeBrandUpload, saveThemeDraft } from './actions'
 
 async function Editor() {
   await connection()
@@ -22,7 +22,7 @@ async function Editor() {
       </p>
     )
   }
-  return <ThemeEditor key={rev} initial={initial} onSave={saveThemeDraft} />
+  return <ThemeEditor key={rev} initial={initial} onSave={saveThemeDraft} onFinalizeBrand={finalizeBrandUpload} />
 }
 
 export default function ThemePage() {

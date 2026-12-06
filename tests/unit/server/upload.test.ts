@@ -178,7 +178,7 @@ describe('processUpload', () => {
   it('error inesperado → 500 genérico y fila en error', async () => {
     const row = { id: ID, original_key: 'k', mime: 'image/jpeg' }
     const { db, calls } = fakeDb([{ data: row }, { data: null }])
-    const boom = { get: async () => { throw new Error('secreto interno') }, put: async () => {}, delete: async () => {} }
+    const boom = { get: async () => { throw new Error('secreto interno') }, put: async () => {}, delete: async () => {}, list: async () => [] }
     const r = await processUpload(db, ID, boom)
     expect(r).toEqual({ status: 500, error: 'internal' })
     expect((calls[1].ops[0][1][0] as { error: string }).error).toBe('Error interno al procesar la foto.')

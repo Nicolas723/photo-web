@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, useTransition } from 'react'
+import { BrandSection, type FinalizeBrand } from './BrandSection'
 import { PreviewFrame, type PreviewFrameHandle } from './PreviewFrame'
 import type { SaveThemeResult } from '@/app/admin/(panel)/tema/actions'
 import { CORTE_PRESET } from '@/theme/presets'
@@ -39,7 +40,7 @@ const field = 'border-b border-line bg-transparent py-2 outline-none focus-visib
 const button =
   'inline-flex min-h-11 items-center border px-4 font-mono text-xs uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-60'
 
-type Props = { initial: ThemeTokens; onSave: (tokens: ThemeTokens) => Promise<SaveThemeResult>; previewPath?: string }
+type Props = { initial: ThemeTokens; onSave: (tokens: ThemeTokens) => Promise<SaveThemeResult>; onFinalizeBrand?: FinalizeBrand; previewPath?: string }
 
 function ColorField({ id, text, value, onChange }: { id: string; text: string; value: string; onChange: (v: string) => void }) {
   const [draft, setDraft] = useState(value)
@@ -79,7 +80,7 @@ function ColorField({ id, text, value, onChange }: { id: string; text: string; v
   )
 }
 
-export function ThemeEditor({ initial, onSave, previewPath = '/' }: Props) {
+export function ThemeEditor({ initial, onSave, onFinalizeBrand, previewPath = '/' }: Props) {
   const [tokens, setTokens] = useState<ThemeTokens>(initial)
   const [message, setMessage] = useState('')
   const [busy, start] = useTransition()
@@ -189,10 +190,7 @@ export function ThemeEditor({ initial, onSave, previewPath = '/' }: Props) {
           </select>
         </label>
 
-        <div className="grid gap-1">
-          <span className={label}>Logo y favicon</span>
-          <p className="text-sm text-muted">Llega con la marca definitiva</p>
-        </div>
+        <BrandSection brand={tokens.brand} onChange={(brand) => update({ ...tokens, brand })} onFinalize={onFinalizeBrand} />
 
         <div className="flex flex-wrap items-center gap-4">
           <button type="button" disabled={busy} onClick={save} className={`${button} border-text bg-text text-bg hover:border-accent hover:bg-accent`}>

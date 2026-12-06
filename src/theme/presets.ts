@@ -24,5 +24,5 @@ export const CORTE_PRESET: ThemeTokens = Object.freeze({
   typography: { pair: 'corte', baseSize: 16 },
   shape: { radius: 0, spacing: 'normal', maxWidth: 1600 },
   motion: { intensity: 'normal' },
-  brand: { name: 'N. Apellido', logoUrl: null, faviconUrl: null },
+  brand: { name: 'N. Apellido', logoUrl: null, logoLightUrl: null, faviconUrl: null, favicon: null },
 }) as ThemeTokens

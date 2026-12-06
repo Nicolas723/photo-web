@@ -8,7 +8,9 @@ vi.mock('@/server/supabase', () => ({
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: st.locale ? { locale: st.locale } : null }) }) }) }),
   }),
 }))
-vi.mock('@/content/source', () => ({ getPublishedSource: () => ({}) }))
+vi.mock('@/content/source', () => ({
+  getPublishedSource: () => ({ getTheme: async () => ({ brand: { favicon: null, faviconUrl: null } }) }),
+}))
 vi.mock('@/components/theme/ThemeStyle', () => ({ ThemeStyle: () => null }))
 vi.mock('@/theme/fonts', () => ({ fontVariableClasses: '' }))
 vi.mock('../../../src/app/globals.css', () => ({}))

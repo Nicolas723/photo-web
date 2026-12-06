@@ -4,6 +4,7 @@ import '../../globals.css'
 import { ThemeStyle } from '@/components/theme/ThemeStyle'
 import { getPublishedSource } from '@/content/source'
 import { createSupabaseAdminClient } from '@/server/supabase'
+import { brandIcons } from '@/theme/brand-icons'
 import { fontVariableClasses } from '@/theme/fonts'
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/
@@ -24,8 +25,9 @@ async function lookupLocale(token: string): Promise<'es' | 'en'> {
 /** El título sigue el idioma de la galería (misma consulta cacheada que el layout). */
 export async function generateMetadata({ params }: LayoutProps<'/g/[token]'>): Promise<Metadata> {
   const { token } = await params
-  const lang = await lookupLocale(token)
+  const [lang, theme] = await Promise.all([lookupLocale(token), getPublishedSource().getTheme()])
   return {
+    icons: brandIcons(theme.brand),
     title: lang === 'en' ? 'Private gallery' : 'Galería privada',
     robots: { index: false, follow: false, nocache: true },
   }
