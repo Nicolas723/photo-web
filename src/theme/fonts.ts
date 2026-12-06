@@ -1,8 +1,8 @@
 import localFont from 'next/font/local'
 import { Anton, Archivo, Fraunces, Inter_Tight, JetBrains_Mono } from 'next/font/google'
 
-const interTight = Inter_Tight({ subsets: ['latin'], variable: '--ff-inter-tight', display: 'swap' })
-const anton = Anton({ subsets: ['latin'], weight: '400', variable: '--ff-anton', display: 'swap' })
+const interTight = Inter_Tight({ subsets: ['latin'], variable: '--ff-inter-tight', display: 'swap', preload: false })
+const anton = Anton({ subsets: ['latin'], weight: '400', variable: '--ff-anton', display: 'swap', preload: false })
 const jetbrains = JetBrains_Mono({ subsets: ['latin'], weight: '400', variable: '--ff-jetbrains', display: 'swap' })
 const fraunces = Fraunces({ subsets: ['latin'], variable: '--ff-fraunces', display: 'swap', preload: false })
 const archivo = Archivo({ subsets: ['latin'], variable: '--ff-archivo', display: 'swap' })

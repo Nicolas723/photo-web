@@ -28,6 +28,9 @@ export type ThemeTokens = {
     logoUrl: string | null
     /** Logo para la escena clara (Papel); sin él se usa `logoUrl`. */
     logoLightUrl: string | null
+    /** Ancho (px) de los logos a 160 px de alto: reserva el espacio y evita saltos de maquetación. */
+    logoWidth: number | null
+    logoLightWidth: number | null
     /** Favicon único anterior (compatibilidad); `favicon` tiene prioridad. */
     faviconUrl: string | null
     favicon: FaviconSet | null

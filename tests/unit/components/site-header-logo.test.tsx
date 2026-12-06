@@ -25,6 +25,19 @@ function underScene(scene: 'grafito' | 'papel') {
   return el
 }
 
+describe('SiteHeader con logo: reserva de espacio', () => {
+  it('con ancho guardado el img lleva width/height; sin él, como antes', () => {
+    underScene('grafito')
+    const { unmount } = render(<SiteHeader settings={seedSettings} locale="es" brand={{ logoUrl: DARK, logoLightUrl: null, logoWidth: 480 }} />)
+    const img = home().querySelector('img')!
+    expect(img).toHaveAttribute('width', '480')
+    expect(img).toHaveAttribute('height', '160')
+    unmount()
+    render(<SiteHeader settings={seedSettings} locale="es" brand={{ logoUrl: DARK, logoLightUrl: null }} />)
+    expect(home().querySelector('img')).not.toHaveAttribute('width')
+  })
+})
+
 describe('SiteHeader con logo', () => {
   it('sin logo muestra el nombre del sitio', () => {
     render(<SiteHeader settings={seedSettings} locale="es" />)

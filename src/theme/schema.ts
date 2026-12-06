@@ -37,6 +37,8 @@ export const themeLeafSchemas = {
     name: z.string().min(1).max(80),
     logoUrl: brandUrl,
     logoLightUrl: brandUrl,
+    logoWidth: z.number().int().positive().max(1600).nullable(),
+    logoLightWidth: z.number().int().positive().max(1600).nullable(),
     faviconUrl: brandUrl,
     favicon: z.object({ s32: z.string().refine(isBrandUrl), s180: z.string().refine(isBrandUrl), s512: z.string().refine(isBrandUrl) }).nullable(),
   },

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import type { ThemeTokens } from './types'
 
-/** `icons` de los metadatos desde la marca del tema publicado; `undefined` conserva el favicon por defecto. */
-export function brandIcons(brand: ThemeTokens['brand']): Metadata['icons'] | undefined {
+/** `icons` de los metadatos desde la marca del tema publicado; sin favicon de marca cae a `/favicon.ico`. */
+export function brandIcons(brand: ThemeTokens['brand']): Metadata['icons'] {
   if (brand.favicon) {
     return {
       icon: [
@@ -12,5 +12,6 @@ export function brandIcons(brand: ThemeTokens['brand']): Metadata['icons'] | und
       apple: [{ url: brand.favicon.s180, sizes: '180x180', type: 'image/png' }],
     }
   }
-  return brand.faviconUrl ? { icon: brand.faviconUrl } : undefined
+  // Sin favicon de marca: el .ico de public/ (ya no es un icono por convención de archivo, que chocaría con estos).
+  return { icon: brand.faviconUrl ?? '/favicon.ico' }
 }

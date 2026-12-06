@@ -17,14 +17,14 @@ import { navItems } from './nav-items'
  * Ojo: la cabecera NO lleva `z-index` (crearía un contexto de apilamiento y el blend de los hijos solo vería
  * la cabecera vacía, sin invertir sobre Papel); la capa `z-40` va en cada hijo.
  */
-export function SiteHeader({ settings, locale, brand }: { settings: SiteSettings; locale: Locale; brand?: Pick<ThemeTokens['brand'], 'logoUrl' | 'logoLightUrl'> }) {
+export function SiteHeader({ settings, locale, brand }: { settings: SiteSettings; locale: Locale; brand?: Partial<Pick<ThemeTokens['brand'], 'logoWidth' | 'logoLightWidth'>> & Pick<ThemeTokens['brand'], 'logoUrl' | 'logoLightUrl'> }) {
   const ui = UI[locale]
   const logo = brand?.logoUrl ?? brand?.logoLightUrl ?? null // escena oscura; el claro cae a este si no hay otro
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 text-[var(--grafito-text)]">
       <div className="container-site pointer-events-auto flex items-center justify-between gap-6 py-3">
         <Link href={localePath('/', locale)} aria-label={`${settings.siteName} — ${ui.home}`} className={`relative z-40 inline-flex min-h-11 items-center text-sm font-semibold tracking-tight ${logo ? '' : 'mix-blend-difference'}`}>
-          {logo ? <HeaderLogo logoUrl={logo} logoLightUrl={brand?.logoLightUrl ?? null} /> : settings.siteName}
+          {logo ? <HeaderLogo logoUrl={logo} logoLightUrl={brand?.logoLightUrl ?? null} logoWidth={brand?.logoUrl ? (brand.logoWidth ?? null) : (brand?.logoLightWidth ?? null)} logoLightWidth={brand?.logoLightWidth ?? null} /> : settings.siteName}
         </Link>
         <nav aria-label={ui.mainNav} className="relative z-40 hidden items-center gap-8 mix-blend-difference md:flex">
           {navItems(settings, locale).map((item) => (

@@ -94,7 +94,8 @@ export function BrandSection({ brand, onChange, onFinalize }: { brand: Brand; on
       const r = await onFinalize(kind, body.key)
       if (!r.ok) return setMessage({ ok: false, text: r.error })
       if ('favicon' in r.urls) onChange({ ...brand, favicon: r.urls.favicon })
-      else onChange({ ...brand, [kind === 'logo' ? 'logoUrl' : 'logoLightUrl']: r.urls.logo })
+      else if (kind === 'logo') onChange({ ...brand, logoUrl: r.urls.logo, logoWidth: r.urls.width ?? null })
+      else onChange({ ...brand, logoLightUrl: r.urls.logo, logoLightWidth: r.urls.width ?? null })
       setMessage({ ok: true, text: 'Archivo subido. Guarda el borrador para conservarlo.' })
     } catch {
       setMessage({ ok: false, text: 'No se pudo subir el archivo. Inténtalo de nuevo.' })
@@ -112,7 +113,7 @@ export function BrandSection({ brand, onChange, onFinalize }: { brand: Brand; on
         {brand.logoUrl && (
           <>
             <ScenePair src={brand.logoUrl} name="Logo" />
-            <button type="button" className={button} onClick={() => onChange({ ...brand, logoUrl: null })}>
+            <button type="button" className={button} onClick={() => onChange({ ...brand, logoUrl: null, logoWidth: null })}>
               Quitar logo oscuro
             </button>
           </>
@@ -124,7 +125,7 @@ export function BrandSection({ brand, onChange, onFinalize }: { brand: Brand; on
         {brand.logoLightUrl && (
           <>
             <ScenePair src={brand.logoLightUrl} name="Logo claro" />
-            <button type="button" className={button} onClick={() => onChange({ ...brand, logoLightUrl: null })}>
+            <button type="button" className={button} onClick={() => onChange({ ...brand, logoLightUrl: null, logoLightWidth: null })}>
               Quitar logo claro
             </button>
           </>

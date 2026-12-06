@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-type Props = { logoUrl: string; logoLightUrl: string | null }
+type Props = { logoUrl: string; logoLightUrl: string | null; logoWidth?: number | null; logoLightWidth?: number | null }
+/** Alto de salida del logo guardado (px): con el ancho da la proporción y reserva el espacio. */
+const LOGO_SRC_HEIGHT = 160
 
 /**
  * Logo de la cabecera según la escena que hay debajo: Grafito (oscura) usa `logoUrl`, Papel (clara)
  * `logoLightUrl ?? logoUrl`. La cabecera es global y las escenas cambian al desplazarse, así que se mira
  * qué `[data-scene]` hay bajo el logo (con un solo logo no hace falta). `alt=""`: el enlace ya tiene `aria-label`.
  */
-export function HeaderLogo({ logoUrl, logoLightUrl }: Props) {
+export function HeaderLogo({ logoUrl, logoLightUrl, logoWidth, logoLightWidth }: Props) {
   const ref = useRef<HTMLImageElement>(null)
   const [scene, setScene] = useState<'grafito' | 'papel'>('grafito')
 
@@ -42,6 +44,9 @@ export function HeaderLogo({ logoUrl, logoLightUrl }: Props) {
   }, [logoLightUrl])
 
   const src = scene === 'papel' && logoLightUrl ? logoLightUrl : logoUrl
+  const useLight = scene === 'papel' && logoLightUrl
+  const width = (useLight ? logoLightWidth : logoWidth) ?? undefined
+  // width/height solo fijan la proporción (el CSS manda): sin ellos el logo salta al cargar. Sin ancho guardado, como antes.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img ref={ref} src={src} alt="" className="h-8 w-auto max-w-[60vw] object-contain" />
+  return <img ref={ref} src={src} alt="" width={width} height={width ? LOGO_SRC_HEIGHT : undefined} className="h-8 w-auto max-w-[60vw] object-contain" />
 }
