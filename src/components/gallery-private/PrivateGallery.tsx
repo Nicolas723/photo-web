@@ -8,6 +8,7 @@ import { Gallery } from '@/components/gallery/Gallery'
 import type { Selection } from '@/components/gallery/selection'
 import { DownloadPanel, type DownloadablePhoto } from './DownloadPanel'
 import { FavoriteButton } from './FavoriteButton'
+import { PhotoDownload } from './PhotoDownload'
 import { NamePrompt } from './NamePrompt'
 
 /** Portada ya resuelta en el servidor (URLs firmadas); solo existe después de entrar. */
@@ -169,7 +170,7 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
           // Pegada bajo la foto: corazón a la izquierda, descarga a la derecha.
           <div className="flex items-start justify-between gap-3">
             <FavoriteButton number={photos.findIndex((x) => x.id === p.id) + 1} favorite={favs.has(p.id)} locale={locale} onToggle={() => onFavorite(p.id)} />
-            {canDownload && <DownloadPanel key={p.id} {...common} mode="single" photoId={p.id} />}
+            {canDownload && <PhotoDownload key={p.id} token={token} locale={locale} allowed={downloadFormats} photo={downloadable.find((d) => d.id === p.id) ?? { id: p.id, hasFull: false }} />}
           </div>
         )}
         thumbOverlay={(p) => <FavoriteButton thumb number={photos.findIndex((x) => x.id === p.id) + 1} favorite={favs.has(p.id)} locale={locale} onToggle={() => onFavorite(p.id)} />}
