@@ -51,7 +51,7 @@ export default async function ProjectPage({ params }: PageProps<'/[lang]/trabajo
         <div className="container-site grid gap-12 py-16 lg:grid-cols-[1fr_3fr]">
           <ProjectCredits project={project} locale={locale} />
           <div>
-            <p className="max-w-3xl text-[clamp(1.25rem,2.4vw,2rem)] font-semibold leading-snug tracking-tight">{t(project.summary, locale)}</p>
+            <p className="max-w-3xl text-[clamp(1.25rem,2.4vw,2rem)] font-semibold leading-snug tracking-[-0.01em]">{t(project.summary, locale)}</p>
             <p className="mt-6 max-w-prose text-muted">{t(project.description, locale)}</p>
           </div>
         </div>

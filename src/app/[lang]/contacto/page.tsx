@@ -29,7 +29,7 @@ export default async function ContactPageRoute({ params }: PageProps<'/[lang]/co
           </h1>
           <div className="mt-16 grid gap-16 lg:grid-cols-[1fr_2fr]">
             <div className="flex flex-col gap-6">
-              <p className="max-w-sm text-xl font-semibold leading-snug tracking-tight">{t(page.intro, locale)}</p>
+              <p className="max-w-sm text-xl font-semibold leading-snug tracking-[-0.01em]">{t(page.intro, locale)}</p>
               <a href={`mailto:${settings.footer.email}`} className="inline-flex min-h-11 w-fit items-center font-mono text-sm text-accent">
                 {settings.footer.email}
               </a>

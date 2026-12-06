@@ -67,7 +67,7 @@ export function ContactFormView({ projectTypes, locale, state, pending, action }
 
   if (state?.ok) {
     return (
-      <p ref={thanks} role="status" tabIndex={-1} className="text-[clamp(1.5rem,3vw,2.5rem)] font-semibold tracking-tight outline-none">
+      <p ref={thanks} role="status" tabIndex={-1} className="text-[clamp(1.5rem,3vw,2.5rem)] font-semibold tracking-[-0.01em] outline-none">
         {c.thanks}
       </p>
     )

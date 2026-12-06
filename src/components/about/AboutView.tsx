@@ -26,7 +26,7 @@ export function AboutView({ page, locale }: { page: AboutPage; locale: Locale })
           )}
           <div className="flex flex-col gap-8">
             <Reveal kind="fade">
-              <p className="text-[clamp(1.75rem,3.6vw,3.25rem)] font-semibold leading-[1.08] tracking-[-0.03em]">{t(page.intro, locale)}</p>
+              <p className="text-[clamp(1.75rem,3.6vw,3.25rem)] font-semibold leading-[1.1] tracking-[-0.01em]">{t(page.intro, locale)}</p>
             </Reveal>
             {page.body.map((para, i) => (
               <p key={i} className="max-w-prose text-muted">

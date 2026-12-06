@@ -22,8 +22,8 @@
   --scene-line: var(--grafito-line);
   --scene-display: var(--grafito-display);
   --scene-display-transform: uppercase;
-  --scene-display-tracking: 0.005em;
-  --scene-display-weight: 400;
+  --scene-display-tracking: var(--grafito-display-tracking, 0.005em);
+  --scene-display-weight: var(--grafito-display-weight, 400);
 }
 
 [data-scene="papel"] {
@@ -35,8 +35,8 @@
   --scene-line: var(--papel-line);
   --scene-display: var(--papel-display);
   --scene-display-transform: none;
-  --scene-display-tracking: -0.045em;
-  --scene-display-weight: 800;
+  --scene-display-tracking: var(--papel-display-tracking, -0.045em);
+  --scene-display-weight: var(--papel-display-weight, 800);
 }
 
 [data-scene] {

@@ -67,7 +67,7 @@ export function WorkArchive({ projects, locale }: { projects: Project[]; locale:
       </div>
       {list.length === 0 ? (
         <div className="flex flex-col items-start gap-4 border-t border-line py-16">
-          <p className="text-2xl font-semibold tracking-tight">{c.empty}</p>
+          <p className="text-2xl font-semibold tracking-[-0.01em]">{c.empty}</p>
           <button
             type="button"
             onClick={() => update({ categoria: null, etiqueta: null })}

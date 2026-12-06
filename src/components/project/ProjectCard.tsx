@@ -23,7 +23,7 @@ export function ProjectCard({ project, locale, variant = 'grid', priority, sizes
       <p className="mt-3 font-mono text-[0.6875rem] tracking-widest text-muted">
         {CATEGORY_CODE[project.category]} / {project.year} / {project.location.toUpperCase()}
       </p>
-      <Heading className="mt-1 text-lg font-semibold tracking-tight transition-colors group-hover:text-accent">{title}</Heading>
+      <Heading className="mt-1 text-lg font-semibold tracking-[-0.01em] transition-colors group-hover:text-accent">{title}</Heading>
     </TransitionLink>
   )
 }

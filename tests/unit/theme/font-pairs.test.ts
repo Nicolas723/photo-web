@@ -34,3 +34,16 @@ it('fontVariableClasses incluye las variables nuevas', async () => {
   expect(fontVariableClasses).toContain('--ff-thunder')
   expect(fontVariableClasses).toContain('--ff-archivo')
 })
+
+it('thunder ajusta el titular de "papel": sin tracking negativo (letras pegadas) y peso que existe (Bold)', () => {
+  const v = fontPairVars('thunder')
+  expect(parseFloat(v['--papel-display-tracking'])).toBeGreaterThanOrEqual(0)
+  expect(v['--papel-display-weight']).toBe('700')
+  expect(parseFloat(v['--grafito-display-tracking'])).toBeGreaterThanOrEqual(0)
+})
+
+it('los demás pares emiten los valores por defecto (la vista previa no arrastra los de thunder)', () => {
+  expect(fontPairVars('corte')['--papel-display-tracking']).toBe('-0.045em')
+  expect(fontPairVars('corte')['--papel-display-weight']).toBe('800')
+  expect(fontPairVars('clasico')['--grafito-display-weight']).toBe('400')
+})

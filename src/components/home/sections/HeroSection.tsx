@@ -30,10 +30,11 @@ const saveData = () => !!(navigator as Navigator & { connection?: { saveData?: b
 /** Collage: fotos superpuestas que entran escalonadas con barrido. */
 function Collage({ section, locale }: Props) {
   const slots = [
-    'left-[6%] top-[12%] w-[46%] md:left-[34%] md:top-[9%] md:w-[24%]',
+    // En móvil las cuatro fotos ocupan la mitad superior (hasta ~62 %) sin tocar el titular.
+    'left-[6%] top-[12%] w-[50%] md:left-[34%] md:top-[9%] md:w-[24%]',
     'right-[5%] top-[8%] w-[38%] md:right-[5%] md:top-[13%] md:w-[22%]',
-    'right-[14%] top-[34%] w-[30%] md:right-[25%] md:top-[45%] md:w-[14%]',
-    'hidden md:block md:right-[4%] md:top-[62%] md:w-[15%]',
+    'right-[8%] top-[36%] w-[42%] md:right-[25%] md:top-[45%] md:w-[14%]',
+    'left-[8%] top-[42%] w-[24%] md:left-auto md:right-[4%] md:top-[62%] md:w-[15%]',
   ]
   return (
     <div className="absolute inset-0">

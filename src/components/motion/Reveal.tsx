@@ -36,7 +36,7 @@ export function Reveal({ kind, delay = 0, as: Tag = 'div', className, tabIndex, 
         gsap.fromTo(el, { opacity: 0, y: 16 }, { ...base, opacity: 1, y: 0 })
       } else {
         const lines = el.querySelectorAll('[data-line] > *')
-        gsap.fromTo(lines, { yPercent: 105 }, { ...base, yPercent: 0, stagger: 0.08 * scale })
+        gsap.fromTo(lines, { yPercent: 135 }, { ...base, yPercent: 0, stagger: 0.08 * scale })
       }
     }, el)
     return () => ctx.revert()
@@ -54,7 +54,7 @@ export function Lines({ lines }: { lines: string[] }) {
   return (
     <>
       {lines.map((line, i) => (
-        <span key={i} data-line className="block overflow-hidden pb-[0.06em]">
+        <span key={i} data-line className="-mt-[0.25em] block overflow-hidden pt-[0.25em] pb-[0.06em]">
           <span className="block">
             {line}
             {i < lines.length - 1 ? ' ' : ''}

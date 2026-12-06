@@ -23,7 +23,7 @@ export function SiteHeader({ settings, locale, brand }: { settings: SiteSettings
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 text-[var(--grafito-text)]">
       <div className="container-site pointer-events-auto flex items-center justify-between gap-6 py-3">
-        <Link href={localePath('/', locale)} aria-label={`${settings.siteName} — ${ui.home}`} className={`relative z-40 inline-flex min-h-11 items-center text-sm font-semibold tracking-tight ${logo ? '' : 'mix-blend-difference'}`}>
+        <Link href={localePath('/', locale)} aria-label={`${settings.siteName} — ${ui.home}`} className={`relative z-40 inline-flex min-h-11 items-center text-sm font-semibold tracking-[-0.01em] ${logo ? '' : 'mix-blend-difference'}`}>
           {logo ? <HeaderLogo logoUrl={logo} logoLightUrl={brand?.logoLightUrl ?? null} logoWidth={brand?.logoUrl ? (brand.logoWidth ?? null) : (brand?.logoLightWidth ?? null)} logoLightWidth={brand?.logoLightWidth ?? null} /> : settings.siteName}
         </Link>
         <nav aria-label={ui.mainNav} className="relative z-40 hidden items-center gap-8 mix-blend-difference md:flex">
