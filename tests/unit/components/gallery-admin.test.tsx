@@ -67,5 +67,5 @@ it('la rejilla de galería no ofrece texto alternativo ni portada', () => {
   )
   expect(screen.queryByText('Portada')).toBeNull()
   expect(screen.queryByText(/texto alternativo/i)).toBeNull()
-  expect(screen.getByRole('button', { name: /^Quitar de la galería/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Quitar foto 1/ })).toBeInTheDocument()
 })

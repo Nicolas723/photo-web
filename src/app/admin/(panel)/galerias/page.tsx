@@ -4,6 +4,7 @@ import { connection } from 'next/server'
 import { SITE_TIMEZONE } from '@/lib/admin/gallery-constants'
 import { getAdminDb } from '@/server/admin/dal'
 import { listGalleries } from '@/server/admin/galleries'
+import { formatSessionDate } from '@/lib/gallery/session-date'
 import { hasBackend } from '@/server/env'
 
 const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: SITE_TIMEZONE })
@@ -33,7 +34,10 @@ async function Galleries() {
         return (
           <li key={g.id} className="border border-line">
             <Link href={`/admin/galerias/${g.id}`} className="grid gap-1 p-4 transition-colors hover:text-accent md:grid-cols-[1fr_auto_auto_auto] md:items-center md:gap-6">
-              <span className="text-lg font-semibold">{g.clientName}</span>
+              <span className="text-lg font-semibold">
+                {g.clientName}
+                {g.sessionDate && <span className="block font-mono text-sm font-normal text-muted">Sesión: {formatSessionDate(g.sessionDate, 'es')}</span>}
+              </span>
               <span className="font-mono text-sm text-muted">
                 {g.photoCount}/{limit} fotos
               </span>

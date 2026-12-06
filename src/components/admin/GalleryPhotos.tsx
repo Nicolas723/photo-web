@@ -120,6 +120,7 @@ export function GalleryPhotos({ galleryId, photos, projects, onReorder, onRemove
         mediaBaseUrl=""
         onReorder={onReorder}
         onRemove={onRemove}
+        onDelete={onRemove}
         selectedIds={selected}
         onToggleSelect={toggle}
       />

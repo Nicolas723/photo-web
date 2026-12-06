@@ -152,6 +152,20 @@ describe('saveGallery', () => {
     expect(st.writes).not.toHaveBeenCalled()
   })
 
+  it('guarda la fecha de la sesión (vacía = null) y valida el formato', async () => {
+    const { saveGallery } = await import('@/app/admin/(panel)/galerias/actions')
+    const ok = await saveGallery(null, form({ sessionDate: '2026-12-14' }))
+    expect(ok?.ok).toBe(true)
+    expect((st.tables.galleries[0] as { session_date: string | null }).session_date).toBe('2026-12-14')
+    const empty = await saveGallery(null, form({ sessionDate: '' }))
+    expect(empty?.ok).toBe(true)
+    expect((st.tables.galleries[1] as { session_date: string | null }).session_date).toBeNull()
+    for (const bad of ['14/12/2026', '2026-02-31', 'ayer']) {
+      expect(await saveGallery(null, form({ sessionDate: bad })), bad).toMatchObject({ ok: false, errors: { sessionDate: 'invalid' } })
+    }
+    expect(st.tables.galleries).toHaveLength(2)
+  })
+
   it('actualizar detecta el cambio de marca de agua y no toca la contraseña', async () => {
     st.tables.galleries = [{ id: G, watermark: { enabled: false }, password_hash: 'h' }]
     const { saveGallery } = await import('@/app/admin/(panel)/galerias/actions')

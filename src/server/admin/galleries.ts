@@ -10,7 +10,7 @@ import { generateToken } from '@/server/galleries/token'
 import type { MediaStorage } from '@/server/media/storage'
 import { normalizeWatermark, parseWatermark, watermarkHash, type Watermark } from '@/server/media/watermark'
 
-export { SITE_TIMEZONE, ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, DOWNLOAD_LABEL, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
+export { SITE_TIMEZONE, ACTIVITY_PAGE_SIZE, DOWNLOAD_FORMATS, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
 
 const viewId = z.enum(VIEW_IDS as [ViewId, ...ViewId[]])
 
@@ -23,12 +23,17 @@ export function parseSpanishNumber(value: string): number {
 const dateOnly = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)))
+  .refine((d) => {
+    const t = new Date(`${d}T00:00:00Z`)
+    return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(d) // descarta días inexistentes (31 de febrero)
+  }, 'invalid')
 
 export const galleryInputSchema = z
   .object({
     clientName: z.string().trim().min(1).max(120),
     expiresOn: dateOnly.nullable(),
+    /** Día de la sesión (AAAA-MM-DD) o null. */
+    sessionDate: dateOnly.nullable(),
     published: z.boolean(),
     locale: z.enum(['es', 'en']),
     watermark: z.object({
@@ -81,6 +86,7 @@ export function parseGalleryForm(f: FormData, opts: { allowPassword: boolean }):
   return {
     clientName: str(f, 'clientName'),
     expiresOn: expires || null,
+    sessionDate: str(f, 'sessionDate').trim() || null,
     published: f.get('published') === 'on',
     locale: str(f, 'locale') || 'es',
     watermark: {
@@ -115,6 +121,7 @@ function toRow(input: GalleryInput) {
   return {
     client_name: input.clientName,
     expires_at: expiresAtFromDate(input.expiresOn),
+    session_date: input.sessionDate,
     published: input.published,
     locale: input.locale,
     watermark: toWatermark(input.watermark),
@@ -150,6 +157,7 @@ export type AdminGalleryListItem = {
   id: string
   clientName: string
   expiresAt: string | null
+  sessionDate: string | null
   published: boolean
   expired: boolean
   photoCount: number
@@ -159,14 +167,15 @@ export type AdminGalleryListItem = {
 export async function listGalleries(db: SupabaseClient): Promise<AdminGalleryListItem[]> {
   const { data, error } = await db
     .from('galleries')
-    .select('id, client_name, expires_at, published, watermark, gallery_photos(photo_id, preview_wm, photos(status))')
+    .select('id, client_name, expires_at, session_date, published, watermark, gallery_photos(photo_id, preview_wm, photos(status))')
     .order('created_at', { ascending: false })
   if (error) throw new Error('No se pudieron leer las galerías')
-  type R = { id: string; client_name: string; expires_at: string | null; published: boolean; watermark: unknown; gallery_photos: LinkRow[] | null }
+  type R = { id: string; client_name: string; expires_at: string | null; session_date: string | null; published: boolean; watermark: unknown; gallery_photos: LinkRow[] | null }
   return ((data ?? []) as unknown as R[]).map((r) => ({
     id: r.id,
     clientName: r.client_name,
     expiresAt: r.expires_at,
+    sessionDate: r.session_date,
     published: r.published,
     expired: !!r.expires_at && new Date(r.expires_at).getTime() < Date.now(),
     photoCount: r.gallery_photos?.length ?? 0,
@@ -179,6 +188,7 @@ export type AdminGallery = {
   token: string
   clientName: string
   expiresOn: string | null
+  sessionDate: string | null
   published: boolean
   locale: 'es' | 'en'
   watermark: Watermark
@@ -194,13 +204,13 @@ export type AdminGallery = {
 export async function getGallery(db: SupabaseClient, id: string): Promise<AdminGallery | null> {
   const { data, error } = await db
     .from('galleries')
-    .select('id, token, client_name, expires_at, published, locale, watermark, gallery, download_formats, gallery_photos(photo_id, preview_wm, photos(status))')
+    .select('id, token, client_name, expires_at, session_date, published, locale, watermark, gallery, download_formats, gallery_photos(photo_id, preview_wm, photos(status))')
     .eq('id', id)
     .maybeSingle()
   if (error) throw new Error('No se pudo leer la galería')
   if (!data) return null
   const r = data as unknown as {
-    id: string; token: string; client_name: string; expires_at: string | null; published: boolean; locale: 'es' | 'en'
+    id: string; token: string; client_name: string; expires_at: string | null; session_date: string | null; published: boolean; locale: 'es' | 'en'
     watermark: unknown; gallery: AdminGallery['gallery']; download_formats: DownloadFormat[]; gallery_photos: LinkRow[] | null
   }
   let watermark: Watermark = { enabled: false }
@@ -215,6 +225,7 @@ export async function getGallery(db: SupabaseClient, id: string): Promise<AdminG
     token: r.token,
     clientName: r.client_name,
     expiresOn: dateFromExpiresAt(r.expires_at),
+    sessionDate: r.session_date,
     published: r.published,
     locale: r.locale,
     watermark,

@@ -4,7 +4,8 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { VIEW_IDS, VIEW_LABEL, type ViewId } from '@/content/model'
 import type { SaveGalleryState } from '@/app/admin/(panel)/galerias/actions'
-import { DOWNLOAD_FORMATS, DOWNLOAD_LABEL, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
+import { DOWNLOAD_FORMATS, MAX_PASSWORD, MIN_PASSWORD, type DownloadFormat } from '@/lib/admin/gallery-constants'
+import { DEFAULT_DOWNLOAD_FORMATS, FORMAT_HINTS, FORMAT_LABELS } from '@/lib/gallery/formats'
 import type { AdminGallery } from '@/server/admin/galleries'
 import { AccessCodeDialog } from './GalleryAccess'
 
@@ -46,7 +47,7 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
     sent ? (([] as string[]).concat(sent.enabledViews ?? []) as ViewId[]) : (gallery?.gallery.enabledViews ?? ['grid']),
   )
   const [formats, setFormats] = useState<DownloadFormat[]>(() =>
-    sent ? (([] as string[]).concat(sent.downloadFormats ?? []) as DownloadFormat[]) : (gallery?.downloadFormats ?? [...DOWNLOAD_FORMATS]),
+    sent ? (([] as string[]).concat(sent.downloadFormats ?? []) as DownloadFormat[]) : (gallery?.downloadFormats ?? [...DEFAULT_DOWNLOAD_FORMATS]),
   )
 
   useEffect(() => {
@@ -95,7 +96,22 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
         )}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-1">
+          <label htmlFor="gf-session" className={label}>
+            Fecha de la sesión (opcional)
+          </label>
+          <input
+            id="gf-session"
+            name="sessionDate"
+            type="date"
+            defaultValue={val('sessionDate', gallery?.sessionDate)}
+            aria-invalid={err('sessionDate') ? true : undefined}
+            aria-describedby={err('sessionDate') ? 'gf-session-err' : undefined}
+            className={field}
+          />
+          {err('sessionDate') && <p id="gf-session-err" className="font-mono text-sm text-accent">{err('sessionDate')}</p>}
+        </div>
         <div className="grid gap-1">
           <label htmlFor="gf-expires" className={label}>
             Caduca el (opcional)
@@ -240,7 +256,10 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
                 checked={formats.includes(f)}
                 onChange={(e) => setFormats((l) => (e.target.checked ? [...l, f] : l.filter((x) => x !== f)))}
               />
-              {DOWNLOAD_LABEL[f]}
+              <span>
+                {FORMAT_LABELS[f].es}
+                {FORMAT_HINTS[f] && <span className="text-muted"> ({FORMAT_HINTS[f]})</span>}
+              </span>
             </label>
           ))}
         </div>

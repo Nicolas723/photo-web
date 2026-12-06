@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from 'react'
 import type { Locale } from '@/i18n/config'
-import { offeredFormats, type DownloadFormat } from '@/lib/gallery/formats'
+import { FORMAT_LABELS, offeredFormats, type DownloadFormat } from '@/lib/gallery/formats'
 import { downloadZipInBrowser, saveUrl, startSavePicker, zipStrategy, ZipError, type ZipProgress } from '@/lib/gallery/zip-client'
 import { BLOB_LIMIT_BYTES, zipFileName } from '@/lib/gallery/zip'
 
@@ -14,9 +14,6 @@ const TEXT = {
   es: {
     format: 'Formato',
     scope: 'Qué descargar',
-    original: 'Original',
-    full: 'Alta calidad (JPEG)',
-    web: 'Web (ligero)',
     selected: (n: number) => `Seleccionadas (${n})`,
     all: (n: number) => `Todas (${n})`,
     favorites: (n: number) => `Favoritas (${n})`,
@@ -38,9 +35,6 @@ const TEXT = {
   en: {
     format: 'Format',
     scope: 'What to download',
-    original: 'Original',
-    full: 'High quality (JPEG)',
-    web: 'Web (lightweight)',
     selected: (n: number) => `Selected (${n})`,
     all: (n: number) => `All (${n})`,
     favorites: (n: number) => `Favorites (${n})`,
@@ -145,7 +139,7 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
         {offered.map((f) => (
           <label key={f} className={radio}>
             <input type="radio" name={`${uid}-format`} value={f} checked={current === f} onChange={() => setFormat(f)} />
-            {tx[f]}
+            {FORMAT_LABELS[f][locale]}
           </label>
         ))}
       </fieldset>

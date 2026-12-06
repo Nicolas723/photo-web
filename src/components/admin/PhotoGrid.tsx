@@ -52,6 +52,75 @@ type Props = Partial<Actions> & {
   onToggleSelect?: (photoId: string) => void
 }
 
+
+const iconBtn =
+  'inline-flex min-h-11 min-w-11 items-center justify-center border border-line transition-colors hover:border-accent hover:text-accent aria-disabled:opacity-40 aria-disabled:hover:border-line aria-disabled:hover:text-inherit'
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
+  )
+}
+
+type TileProps = {
+  photo: ProjectPhoto
+  index: number
+  total: number
+  onMove: (delta: -1 | 1) => void
+  onRemove: () => void
+  onDelete: () => void
+  selected?: boolean
+  onToggleSelect?: () => void
+}
+
+/** Miniatura cuadrada de una foto de galería, con su número, su casilla y los botones de orden y borrado. */
+function PhotoTile({ photo, index, total, onMove, onRemove, onDelete, selected, onToggleSelect }: TileProps) {
+  const n = index + 1
+  return (
+    <li data-photo-row className="grid min-w-0 content-start gap-2 border border-line p-2">
+      {photo.status === 'ready' && photo.thumbUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- miniatura privada firmada, con la marca de agua de la galería
+        <img src={photo.thumbUrl} alt="" width={480} height={480} loading="lazy" className="aspect-square w-full object-cover" />
+      ) : (
+        <div className="grid aspect-square w-full place-items-center border border-line font-mono text-xs uppercase text-muted">
+          {photo.status === 'error' ? 'Con error' : 'Procesando'}
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-xs text-muted" title={photo.name}>
+          {n}
+        </span>
+        {onToggleSelect && (
+          <input
+            type="checkbox"
+            checked={!!selected}
+            disabled={photo.status !== 'ready'}
+            onChange={onToggleSelect}
+            aria-label={`Seleccionar foto ${n}`}
+            className="size-6"
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1">
+        <button type="button" className={iconBtn} data-move="up" data-id={photo.photoId} aria-disabled={index === 0} aria-label={`Antes: mover la foto ${n}`} onClick={() => index > 0 && onMove(-1)}>
+          <Icon d="M15 18l-6-6 6-6" />
+        </button>
+        <button type="button" className={iconBtn} data-move="down" data-id={photo.photoId} aria-disabled={index === total - 1} aria-label={`Después: mover la foto ${n}`} onClick={() => index < total - 1 && onMove(1)}>
+          <Icon d="M9 18l6-6-6-6" />
+        </button>
+        <button type="button" className={iconBtn} aria-label={`Quitar foto ${n} de la galería`} onClick={onRemove}>
+          <Icon d="M5 12h14" />
+        </button>
+        <button type="button" className={iconBtn} aria-label={`Borrar foto ${n}`} onClick={onDelete}>
+          <Icon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+        </button>
+      </div>
+    </li>
+  )
+}
+
 type ItemProps = {
   photo: ProjectPhoto
   index: number
@@ -183,6 +252,7 @@ export function PhotoGrid({
   const pending = useRef(false)
   const root = useRef<HTMLDivElement>(null)
   const focusAt = useRef<number | null>(null)
+  const refocus = useRef<{ id: string; kind: 'up' | 'down' } | null>(null)
   const photosRef = useRef(photos)
   const live = useRef({ projectId, onReorder })
   useEffect(() => {
@@ -198,6 +268,14 @@ export function PhotoGrid({
     const rows = root.current?.querySelectorAll<HTMLElement>('[data-photo-row]')
     const row = rows?.[Math.min(at, (rows?.length ?? 1) - 1)]
     ;(row?.querySelector<HTMLElement>('button, input') ?? root.current)?.focus()
+  }, [photos])
+
+  // Tras mover una foto con Antes/Después el foco vuelve al mismo botón de la misma foto.
+  useEffect(() => {
+    const target = refocus.current
+    if (!target) return
+    refocus.current = null
+    root.current?.querySelectorAll<HTMLElement>(`[data-move="${target.kind}"]`).forEach((b) => b.dataset.id === target.id && b.focus())
   }, [photos])
 
   // Tras router.refresh() llegan datos del servidor: se conserva el orden local y las fotos nuevas van al final.
@@ -239,6 +317,17 @@ export function PhotoGrid({
     clearTimeout(timer.current)
     timer.current = setTimeout(() => start(flushReorder), debounceMs)
   }
+  /** Cuadrícula: Antes/Después mueven una posición y lo anuncian en la región de estado. */
+  function moveBy(index: number, delta: -1 | 1) {
+    const to = index + delta
+    const list = photosRef.current
+    if (to < 0 || to >= list.length) return
+    const ids = list.map((p) => p.photoId)
+    ;[ids[index], ids[to]] = [ids[to], ids[index]]
+    refocus.current = { id: list[index].photoId, kind: delta < 0 ? 'up' : 'down' }
+    reorder(ids)
+    setStatus(`Foto ${index + 1} movida a la posición ${to + 1} de ${list.length}`)
+  }
   async function saveAlt(photo: ProjectPhoto, alt: { es: string; en: string }) {
     const r = await onAlt(projectId, photo.photoId, alt)
     if (r.ok) setPhotos((list) => list.map((x) => (x.photoId === photo.photoId ? { ...x, alt: { es: alt.es, en: alt.en || null } } : x)))
@@ -273,7 +362,9 @@ export function PhotoGrid({
   function destroy(p: ProjectPhoto) {
     if (
       !confirmFn(
-        `¿Borrar «${p.name}»? Se borrará del todo si no se usa en otro proyecto ni en el inicio o Sobre mí; si se usa, solo se quitará de este proyecto.`,
+        gallery
+          ? `¿Borrar «${p.name}» de la galería? Se borrará del todo si no se usa en ningún otro sitio.`
+          : `¿Borrar «${p.name}»? Se borrará del todo si no se usa en otro proyecto ni en el inicio o Sobre mí; si se usa, solo se quitará de este proyecto.`,
       )
     )
       return
@@ -312,6 +403,23 @@ export function PhotoGrid({
           {error}
         </p>
       )}
+      {gallery ? (
+        <ol aria-label="Fotos de la galería" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          {photos.map((p, i) => (
+            <PhotoTile
+              key={p.photoId}
+              photo={p}
+              index={i}
+              total={photos.length}
+              onMove={(d) => moveBy(i, d)}
+              onRemove={() => remove(p)}
+              onDelete={() => destroy(p)}
+              selected={selectedIds?.has(p.photoId)}
+              onToggleSelect={onToggleSelect ? () => onToggleSelect(p.photoId) : undefined}
+            />
+          ))}
+        </ol>
+      ) : (
       <SortableList
         items={photos}
         getId={(p) => p.photoId}
@@ -333,6 +441,7 @@ export function PhotoGrid({
           />
         )}
       />
+      )}
       <p role="status" className="font-mono text-sm text-muted">
         {status}
       </p>
