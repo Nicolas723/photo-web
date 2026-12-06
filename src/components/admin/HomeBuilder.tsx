@@ -116,9 +116,9 @@ export function HomeBuilder({ initial, dropped = 0, photos, mediaBaseUrl, projec
           renderItem={(s) => {
             const expanded = open === s.id
             return (
-              <div className="grid gap-4">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p data-testid="section-type" className="font-semibold">
                       {SECTION_LABEL[s.type]}
                     </p>

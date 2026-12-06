@@ -122,7 +122,10 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
       )}
     <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-4 py-10 sm:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-3xl sm:text-4xl">{clientName}</h1>
+        <div>
+          <h1 className="font-display text-3xl sm:text-4xl">{clientName}</h1>
+          {!cover && sessionDate && <p className="mt-1 font-mono text-sm uppercase tracking-widest text-muted">{sessionDate}</p>}
+        </div>
         <div data-slot="gallery-toolbar" className="flex flex-wrap items-center gap-3" role="group" aria-label={tx.toolbar}>
           <button
             type="button"

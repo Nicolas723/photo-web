@@ -107,6 +107,12 @@ export function WatermarkFieldset({ gallery, val, checked, wmErr, confirmWaterma
   }
 
   const isImage = kind === 'image'
+  // La opacidad de imagen llega a 80 % y la de texto a 60 %: al pasar a texto se acota para no dejar un valor inválido.
+  function changeKind(next: 'text' | 'image') {
+    setKind(next)
+    const input = formRef.current?.elements.namedItem('wmOpacity')
+    if (next === 'text' && input instanceof HTMLInputElement && Number(input.value.replace(',', '.')) > 60) input.value = '60'
+  }
   const err = wmErr ? 'gf-wm-err' : undefined
 
   return (
@@ -121,7 +127,7 @@ export function WatermarkFieldset({ gallery, val, checked, wmErr, confirmWaterma
         <label htmlFor="gf-wm-kind" className={label}>
           Tipo
         </label>
-        <select id="gf-wm-kind" name="wmKind" value={kind} onChange={(e) => setKind(e.target.value === 'image' ? 'image' : 'text')} className={field}>
+        <select id="gf-wm-kind" name="wmKind" value={kind} onChange={(e) => changeKind(e.target.value === 'image' ? 'image' : 'text')} className={field}>
           <option value="text">Texto</option>
           {canImage && <option value="image">Imagen</option>}
         </select>

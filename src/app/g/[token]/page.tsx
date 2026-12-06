@@ -79,7 +79,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
         enabledViews={views}
         initialFavorites={initialFavorites}
         cover={cover}
-        sessionDate={cover ? formatSessionDate(row.session_date, locale) : ''}
+        sessionDate={formatSessionDate(row.session_date, locale)}
       />
     </GalleryStyleFrame>
   )

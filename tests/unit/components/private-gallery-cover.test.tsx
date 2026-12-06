@@ -96,5 +96,7 @@ describe('portada: puerta vs galería', () => {
     const { container } = render(await renderPage())
     ;(row as { cover: unknown }).cover = saved
     expect(container.querySelector('[data-slot="gallery-cover"]')).toBeNull()
+    // Sin portada, la fecha de la sesión se muestra bajo el nombre del cliente.
+    expect(container.querySelector('h1')!.parentElement).toHaveTextContent('14 de diciembre de 2026')
   })
 })

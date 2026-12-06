@@ -28,6 +28,8 @@ export function useDialog(ref: RefObject<HTMLElement | null>, onClose: () => voi
     stopSmoothScroll()
 
     const handler = (e: KeyboardEvent) => {
+      // Un control interno (p. ej. el menú de descarga) ya gestionó la tecla con preventDefault.
+      if (e.defaultPrevented) return
       // Un <dialog> nativo abierto encima (p. ej. el de nombre sobre el visor) se gestiona solo:
       // sus teclas no son de este panel (Escape, Tab, flechas, +/-).
       const target = e.target

@@ -164,7 +164,12 @@ export function Lightbox({ photos, index, locale, onClose, onIndexChange, footer
           ref={bar}
           data-lightbox-footer
           className="absolute"
-          style={{ top: rect ? rect.y + rect.h + BAR_GAP : 0, left: rect?.x ?? 0, width: rect?.w, visibility: rect && !zoom ? 'visible' : 'hidden' }}
+          style={
+            natW && natH
+              ? { top: rect ? rect.y + rect.h + BAR_GAP : 0, left: rect?.x ?? 0, width: rect?.w, minWidth: 'min(100%, 16rem)', visibility: rect && !zoom ? 'visible' : 'hidden' }
+              : // Sin dimensiones no se puede ceñir a la imagen: barra a todo el ancho al pie del escenario.
+                { bottom: 0, left: 0, width: '100%', visibility: zoom ? 'hidden' : 'visible' }
+          }
         >
           {footer}
         </div>
