@@ -16,7 +16,7 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 export const BRAND_GRACE_MS = 60 * 60_000
 
 export type BrandKind = 'logo' | 'logoLight' | 'favicon'
-export type BrandUrls = { logo: string } | { favicon: { s32: string; s180: string; s512: string } }
+export type BrandUrls = { logo: string; width?: number } | { favicon: { s32: string; s180: string; s512: string } }
 export type FinalizeBrandResult = { ok: true; kind: BrandKind; urls: BrandUrls } | { ok: false; error: 'invalid' | 'not-found' | 'failed' }
 
 const TMP_KEY = /^brand\/tmp\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|webp|svg)$/i
@@ -25,16 +25,16 @@ const SVG_UNSAFE = /<!ENTITY|<!DOCTYPE[^>]*\[|(?:xlink:)?href\s*=\s*["'](?!#|dat
 
 export const isBrandTmpKey = (key: unknown): key is string => typeof key === 'string' && TMP_KEY.test(key)
 
-async function deleteQuietly(storage: MediaStorage, keys: string[]) {
+async function deleteQuietly(storage: MediaStorage, keys: string[], bucket: 'public' | 'private' = 'public') {
   try {
-    await storage.delete('public', keys)
+    await storage.delete(bucket, keys)
   } catch (e) {
     console.error(`[marca] no se pudieron borrar ${keys.length} archivo(s)`, e instanceof Error ? e.message : e)
   }
 }
 
 /**
- * Segundo paso de la subida de logo o favicon (el primero firma `brand/tmp/<uuid>.<ext>` en el bucket público).
+ * Segundo paso de la subida de logo o favicon (el primero firma `brand/tmp/<uuid>.<ext>` en el bucket PRIVADO: un SVG crudo nunca se sirve).
  * Descarga el temporal, lo verifica con sharp según su formato REAL y escribe los definitivos:
  * - logo: WebP de 160 px de alto (un SVG se rasteriza: nunca se guarda un SVG);
  * - favicon: PNG cuadrado (o casi) de 32, 180 y 512 px.
@@ -53,7 +53,7 @@ export async function finalizeBrandUploadFor(
   try {
     let file: Buffer | null
     try {
-      file = await storage.get('public', key)
+      file = await storage.get('private', key)
     } catch {
       return { ok: false, error: 'failed' }
     }
@@ -64,6 +64,7 @@ export async function finalizeBrandUploadFor(
 
     const id = crypto.randomUUID()
     const written: string[] = []
+    const width = out[0]?.width
     try {
       for (const o of out) {
         const finalKey = `brand/${id}${o.suffix}`
@@ -78,9 +79,9 @@ export async function finalizeBrandUploadFor(
     const url = (i: number) => `${base}/${written[i]}`
     return kind === 'favicon'
       ? { ok: true, kind, urls: { favicon: { s32: url(0), s180: url(1), s512: url(2) } } }
-      : { ok: true, kind, urls: { logo: url(0) } }
+      : { ok: true, kind, urls: { logo: url(0), ...(width ? { width } : {}) } }
   } finally {
-    await deleteQuietly(storage, [key])
+    await deleteQuietly(storage, [key], 'private')
     try {
       await recordWriteOps(db, writes)
     } catch {
@@ -89,7 +90,7 @@ export async function finalizeBrandUploadFor(
   }
 }
 
-type Rendered = { suffix: string; data: Buffer; type: string }
+type Rendered = { suffix: string; data: Buffer; type: string; width?: number }
 
 /** Verifica y convierte; `null` si el archivo no es una imagen válida para ese uso. */
 async function render(kind: BrandKind, file: Buffer): Promise<Rendered[] | null> {
@@ -112,6 +113,8 @@ async function render(kind: BrandKind, file: Buffer): Promise<Rendered[] | null>
     }
 
     if (format !== 'png' && format !== 'webp' && format !== 'svg') return null
+    // sharp detecta un svgz como svg, pero SVG_UNSAFE no vería el contenido comprimido: se rechaza.
+    if (file.length >= 2 && file[0] === 0x1f && file[1] === 0x8b) return null
     let pipeline: ReturnType<typeof sharp>
     if (format === 'svg') {
       if (SVG_UNSAFE.test(file.toString('utf8'))) return null
@@ -121,11 +124,11 @@ async function render(kind: BrandKind, file: Buffer): Promise<Rendered[] | null>
     } else {
       pipeline = sharp(file, { limitInputPixels: MAX_PIXELS })
     }
-    const data = await pipeline
+    const { data, info } = await pipeline
       .resize({ height: LOGO_HEIGHT, width: LOGO_MAX_WIDTH, fit: 'inside', withoutEnlargement: format !== 'svg' })
       .webp({ quality: 90, alphaQuality: 100 })
-      .toBuffer()
-    return [{ suffix: '.webp', data, type: 'image/webp' }]
+      .toBuffer({ resolveWithObject: true })
+    return [{ suffix: '.webp', data, type: 'image/webp', width: info.width }]
   } catch {
     return null
   }
@@ -148,6 +151,14 @@ export function brandKeysIn(theme: unknown): Set<string> {
   return keys
 }
 
+async function countOp(db: SupabaseClient) {
+  try {
+    await recordWriteOps(db, 1)
+  } catch {
+    // informativo
+  }
+}
+
 /**
  * Borra (mejor esfuerzo) los archivos `brand/` (sin `brand/tmp/`) que ya no cita ni el tema publicado ni el
  * borrador, y que tienen más de una hora (un archivo recién subido aún puede estar por guardarse en el borrador).
@@ -159,20 +170,31 @@ export async function cleanupBrandFiles(db: SupabaseClient, storage: MediaStorag
     if (error || !data) return 0 // sin lectura fiable no se borra nada
     const row = data as { theme: unknown; theme_draft: unknown }
     const used = new Set([...brandKeysIn(row.theme), ...brandKeysIn(row.theme_draft)])
+    let deleted = 0
     const listed = await storage.list('public', 'brand/', 2000)
+    await countOp(db)
     const stale = listed
       .filter((o) => !o.key.startsWith('brand/tmp/') && !used.has(o.key))
       .filter((o) => o.lastModified && now.getTime() - o.lastModified.getTime() >= BRAND_GRACE_MS)
       .map((o) => o.key)
-    if (stale.length === 0) return 0
-    await storage.delete('public', stale)
-    try {
-      await recordWriteOps(db, 1)
-    } catch {
-      // informativo
+    if (stale.length > 0) {
+      await storage.delete('public', stale)
+      await countOp(db)
+      deleted += stale.length
     }
-    console.info(`[marca] limpieza: ${stale.length} archivo(s) sin uso borrados`)
-    return stale.length
+    // Temporales de subida (privados) abandonados: más de una hora.
+    const tmpListed = await storage.list('private', 'brand/tmp/', 2000)
+    await countOp(db)
+    const staleTmp = tmpListed
+      .filter((o) => o.key.startsWith('brand/tmp/') && o.lastModified && now.getTime() - o.lastModified.getTime() >= BRAND_GRACE_MS)
+      .map((o) => o.key)
+    if (staleTmp.length > 0) {
+      await storage.delete('private', staleTmp)
+      await countOp(db)
+      deleted += staleTmp.length
+    }
+    if (deleted > 0) console.info(`[marca] limpieza: ${deleted} archivo(s) sin uso borrados`)
+    return deleted
   } catch (e) {
     console.error('[marca] limpieza fallida', e instanceof Error ? e.message : e)
     return 0

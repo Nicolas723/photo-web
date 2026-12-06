@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -62,7 +63,7 @@ describe('finalizeBrandUploadFor', () => {
   it('un SVG con <script> se rasteriza a WebP y no se guarda ningún SVG', async () => {
     const s = memoryStorage()
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><script>alert(1)</script><rect width="300" height="100" fill="#0a0"/></svg>`
-    await s.put('public', TMP('svg'), Buffer.from(svg), 'image/svg+xml')
+    await s.put('private', TMP('svg'), Buffer.from(svg), 'image/svg+xml')
     const r = await finalizeBrandUploadFor(st.db as never, s, BASE, 'logo', TMP('svg'))
     expect(r.ok).toBe(true)
     const keys = s.keys()
@@ -78,21 +79,29 @@ describe('finalizeBrandUploadFor', () => {
 
   it('rechaza un SVG con referencias externas', async () => {
     const s = memoryStorage()
-    await s.put('public', TMP('svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="file:///etc/passwd"/></svg>'), 'image/svg+xml')
+    await s.put('private', TMP('svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="file:///etc/passwd"/></svg>'), 'image/svg+xml')
+    expect(await finalizeBrandUploadFor(st.db as never, s, BASE, 'logo', TMP('svg'))).toEqual({ ok: false, error: 'invalid' })
+    expect(s.keys()).toEqual([])
+  })
+
+  it('un svgz (gzip) se rechaza: no se puede revisar comprimido', async () => {
+    const s = memoryStorage()
+    const gz = gzipSync(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'))
+    await s.put('private', TMP('svg'), gz, 'image/svg+xml')
     expect(await finalizeBrandUploadFor(st.db as never, s, BASE, 'logo', TMP('svg'))).toEqual({ ok: false, error: 'invalid' })
     expect(s.keys()).toEqual([])
   })
 
   it('un archivo que no es imagen se rechaza y se borra el temporal', async () => {
     const s = memoryStorage()
-    await s.put('public', TMP(), Buffer.from('esto no es una imagen'), 'image/png')
+    await s.put('private', TMP(), Buffer.from('esto no es una imagen'), 'image/png')
     expect(await finalizeBrandUploadFor(st.db as never, s, BASE, 'logo', TMP())).toEqual({ ok: false, error: 'invalid' })
     expect(s.keys()).toEqual([])
   })
 
   it('más de 1 MB se rechaza y se borra el temporal', async () => {
     const s = memoryStorage()
-    await s.put('public', TMP(), Buffer.alloc(1_048_577), 'image/png')
+    await s.put('private', TMP(), Buffer.alloc(1_048_577), 'image/png')
     expect(await finalizeBrandUploadFor(st.db as never, s, BASE, 'logo', TMP())).toEqual({ ok: false, error: 'invalid' })
     expect(s.keys()).toEqual([])
   })
@@ -106,7 +115,7 @@ describe('finalizeBrandUploadFor', () => {
 
   it('el favicon genera 3 tamaños PNG (32, 180, 512)', async () => {
     const s = memoryStorage()
-    await s.put('public', TMP(), await png(400, 400), 'image/png')
+    await s.put('private', TMP(), await png(400, 400), 'image/png')
     const r = await finalizeBrandUploadFor(st.db as never, s, BASE, 'favicon', TMP())
     expect(r.ok).toBe(true)
     const keys = s.keys().sort()
@@ -118,7 +127,7 @@ describe('finalizeBrandUploadFor', () => {
 
   it('un favicon no cuadrado se rechaza', async () => {
     const s = memoryStorage()
-    await s.put('public', TMP(), await png(400, 200), 'image/png')
+    await s.put('private', TMP(), await png(400, 200), 'image/png')
     expect(await finalizeBrandUploadFor(st.db as never, s, BASE, 'favicon', TMP())).toEqual({ ok: false, error: 'invalid' })
     expect(s.keys()).toEqual([])
   })
@@ -154,6 +163,19 @@ describe('cleanupBrandFiles', () => {
     expect(await cleanupBrandFiles(db as never, s, old)).toBe(1)
     expect(s.keys().sort()).toEqual(['brand/draft.webp', 'brand/pub.webp', 'brand/tmp/t.png'])
   })
+  it('barre los temporales privados de más de una hora y cuenta cada listado', async () => {
+    const s = await seeded()
+    await s.put('private', 'brand/tmp/viejo.png', Buffer.from('x'), 'image/png')
+    expect(await cleanupBrandFiles(fakeDb() as never, s, old)).toBe(4)
+    expect(s.keys()).toEqual(['brand/tmp/t.png'])
+    expect(st.record).toHaveBeenCalledTimes(4)
+  })
+  it('no barre los temporales privados recientes', async () => {
+    const s = await seeded()
+    await s.put('private', 'brand/tmp/nuevo.png', Buffer.from('x'), 'image/png')
+    await cleanupBrandFiles(fakeDb() as never, s)
+    expect(await s.get('private', 'brand/tmp/nuevo.png')).not.toBeNull()
+  })
   it('respeta el margen de tiempo de los archivos recién subidos', async () => {
     const s = await seeded()
     expect(await cleanupBrandFiles(fakeDb() as never, s)).toBe(0)
@@ -177,13 +199,13 @@ describe('autorización', () => {
     expect(res.status).toBe(401)
     expect(st.presign).not.toHaveBeenCalled()
   })
-  it('la ruta firma al bucket público en brand/tmp/', async () => {
+  it('la ruta firma al bucket privado en brand/tmp/', async () => {
     const res = await POST(req({ kind: 'logo', contentType: 'image/svg+xml', bytes: 100 }))
     expect(res.status).toBe(200)
     const [key, ct, , opts] = st.presign.mock.calls[0] as [string, string, number, { bucket: string; cacheControl: string }]
     expect(key).toMatch(/^brand\/tmp\/[0-9a-f-]{36}\.svg$/)
     expect(ct).toBe('image/svg+xml')
-    expect(opts.bucket).toBe('public')
+    expect(opts.bucket).toBe('private')
     expect(opts.cacheControl).toBeTruthy()
   })
   it.each([

@@ -7,7 +7,7 @@ import { createSupabaseAdminClient } from '@/server/supabase'
 
 const LOGO_TYPES = { 'image/png': 'png', 'image/webp': 'webp', 'image/svg+xml': 'svg' } as const
 /** Cabecera Cache-Control que el cliente debe repetir en el PUT (va firmada). El temporal vive minutos. */
-const TMP_CACHE = 'public, max-age=60'
+const TMP_CACHE = 'private, max-age=60'
 
 const bodySchema = z
   .object({
@@ -17,7 +17,7 @@ const bodySchema = z
   })
   .refine((b) => (b.kind === 'favicon' ? b.contentType === 'image/png' : b.contentType in LOGO_TYPES))
 
-/** Paso 1: firma un PUT al bucket PÚBLICO para `brand/tmp/<uuid>.<ext>`. Lo confirma `finalizeBrandUpload`. */
+/** Paso 1: firma un PUT al bucket PRIVADO para `brand/tmp/<uuid>.<ext>`. Lo confirma `finalizeBrandUpload`. */
 export async function POST(request: Request) {
   const admin = await requireAdmin(request)
   if (admin instanceof Response) return admin
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
     const ext = LOGO_TYPES[parsed.data.contentType as keyof typeof LOGO_TYPES]
     const key = `brand/tmp/${crypto.randomUUID()}.${ext}`
-    const uploadUrl = await presignUpload(key, parsed.data.contentType, parsed.data.bytes, { bucket: 'public', cacheControl: TMP_CACHE })
+    const uploadUrl = await presignUpload(key, parsed.data.contentType, parsed.data.bytes, { bucket: 'private', cacheControl: TMP_CACHE })
     await recordWriteOps(db, 1)
     return Response.json({ uploadUrl, key, cacheControl: TMP_CACHE })
   } catch (err) {
