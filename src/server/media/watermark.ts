@@ -8,17 +8,39 @@ import { z } from 'zod'
 // Caracteres de control (NUL, saltos de línea, DEL…): no pintan nada y pueden romper el SVG.
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 
-export const watermarkSchema = z.discriminatedUnion('enabled', [
-  z.object({ enabled: z.literal(false) }),
-  z.object({
-    enabled: z.literal(true),
-    text: z.string().trim().min(1).max(60).refine((t) => !CONTROL_CHARS.test(t)),
-    opacity: z.number().min(0.1).max(0.6),
-    position: z.enum(['center', 'bottom-right', 'tiled']),
-  }),
-])
+const watermarkPosition = z.enum(['center', 'bottom-right', 'tiled'])
+
+const textWatermarkSchema = z.object({
+  enabled: z.literal(true),
+  // Opcional por compatibilidad: las filas guardadas antes de existir la variante de imagen no lo tienen.
+  kind: z.literal('text').optional(),
+  text: z.string().trim().min(1).max(60).refine((t) => !CONTROL_CHARS.test(t)),
+  opacity: z.number().min(0.1).max(0.6),
+  position: watermarkPosition,
+})
+
+const imageWatermarkSchema = z.object({
+  enabled: z.literal(true),
+  kind: z.literal('image'),
+  /** Clave del PNG de la marca en el almacenamiento privado. */
+  key: z.string().min(1).max(300),
+  opacity: z.number().min(0.1).max(0.8),
+  scale: z.number().min(0.1).max(0.6),
+  position: watermarkPosition,
+})
+
+export const watermarkSchema = z.union([z.object({ enabled: z.literal(false) }), textWatermarkSchema, imageWatermarkSchema])
 
 export type Watermark = z.infer<typeof watermarkSchema>
+type TextWatermark = z.infer<typeof textWatermarkSchema>
+
+/** La marca de agua en imagen aún no se compone (Task 5): se rechaza en vez de omitirla en silencio. */
+export class UnsupportedWatermarkError extends Error {
+  constructor() {
+    super('La marca de agua en imagen todavía no está soportada.')
+    this.name = 'UnsupportedWatermarkError'
+  }
+}
 
 export class InvalidWatermarkError extends Error {
   constructor() {
@@ -39,7 +61,12 @@ export function parseWatermark(value: unknown): Watermark {
 
 /** Forma canónica de la marca (sin campos sobrantes): base de la huella de las previsualizaciones. */
 export function normalizeWatermark(w: Watermark): unknown {
-  return w.enabled ? { enabled: true, text: w.text, opacity: w.opacity, position: w.position } : { enabled: false }
+  if (!w.enabled) return { enabled: false }
+  if ('kind' in w && w.kind === 'image') {
+    return { enabled: true, kind: 'image', key: w.key, opacity: w.opacity, scale: w.scale, position: w.position }
+  }
+  // Forma canónica del texto sin `kind`: la huella de las filas existentes no cambia.
+  return { enabled: true, text: (w as TextWatermark).text, opacity: w.opacity, position: w.position }
 }
 
 /** Huella (sha256 truncado) de la marca normalizada: se guarda en `gallery_photos.preview_wm`. */
@@ -99,7 +126,9 @@ function textPath(text: string, x: number, y: number, size: number, anchor: 'mid
 export function watermarkSvg(w: number, h: number, wm: Watermark): Buffer {
   const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
   if (!wm.enabled) return Buffer.from(`${head}</svg>`)
-  const text = stripControl(wm.text)
+  // Falla cerrado: una marca activa nunca se omite en silencio.
+  if ('kind' in wm && wm.kind === 'image') throw new UnsupportedWatermarkError()
+  const text = stripControl((wm as TextWatermark).text)
   const fs = Math.max(14, Math.round(Math.min(w, h) * (wm.position === 'tiled' ? 0.045 : 0.07)))
   const draw = (x: number, y: number, anchor: 'middle' | 'end') =>
     textPath(text, x + 1, y + 1, fs, anchor, '#000', Number((wm.opacity * 0.7).toFixed(3))) +

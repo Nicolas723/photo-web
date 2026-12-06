@@ -159,7 +159,7 @@ export function GalleryFormView({ gallery, state, pending, action }: ViewProps) 
             <label htmlFor="gf-wm-text" className={label}>
               Texto
             </label>
-            <input id="gf-wm-text" name="wmText" maxLength={60} defaultValue={val('wmText', wm?.enabled ? wm.text : '')} aria-invalid={wmErr ? true : undefined} aria-describedby={wmErr ? 'gf-wm-err' : undefined} className={field} />
+            <input id="gf-wm-text" name="wmText" maxLength={60} defaultValue={val('wmText', wm?.enabled && 'text' in wm ? wm.text : '')} aria-invalid={wmErr ? true : undefined} aria-describedby={wmErr ? 'gf-wm-err' : undefined} className={field} />
           </div>
           <div className="grid gap-1">
             <label htmlFor="gf-wm-opacity" className={label}>

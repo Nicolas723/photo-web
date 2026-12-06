@@ -40,3 +40,25 @@ describe('watermarkSvg', () => {
     expect(parseWatermark({ enabled: false })).toEqual({ enabled: false })
   })
 })
+
+describe('marca de agua en imagen (esquema)', () => {
+  const img = { enabled: true, kind: 'image', key: 'wm/x.png', opacity: 0.5, scale: 0.3, position: 'center' }
+
+  it('acepta la variante de imagen y mantiene la de texto sin kind', async () => {
+    const { watermarkSchema } = await import('@/server/media/watermark')
+    expect(watermarkSchema.safeParse(img).success).toBe(true)
+    expect(watermarkSchema.safeParse({ enabled: true, text: 'Hola', opacity: 0.3, position: 'center' }).success).toBe(true)
+    expect(watermarkSchema.safeParse({ enabled: true, kind: 'text', text: 'Hola', opacity: 0.3, position: 'center' }).success).toBe(true)
+  })
+  it('rechaza rangos y claves inválidos', async () => {
+    const { watermarkSchema } = await import('@/server/media/watermark')
+    expect(watermarkSchema.safeParse({ ...img, opacity: 0.9 }).success).toBe(false)
+    expect(watermarkSchema.safeParse({ ...img, scale: 0.05 }).success).toBe(false)
+    expect(watermarkSchema.safeParse({ ...img, key: '' }).success).toBe(false)
+    expect(watermarkSchema.safeParse({ ...img, position: 'top' }).success).toBe(false)
+  })
+  it('watermarkSvg falla cerrado con la variante de imagen', async () => {
+    const { watermarkSvg, parseWatermark } = await import('@/server/media/watermark')
+    expect(() => watermarkSvg(100, 100, parseWatermark(img))).toThrow()
+  })
+})
