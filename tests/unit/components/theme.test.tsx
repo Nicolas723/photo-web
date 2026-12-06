@@ -20,7 +20,7 @@ it('ThemeStyle emite las variables', () => {
   const { container } = render(<ThemeStyle tokens={CORTE_PRESET} />)
   const css = container.querySelector('style')!.textContent!
   expect(css).toContain('--grafito-bg:#161714')
-  expect(css).toContain('--font-condensed:var(--ff-anton)')
+  expect(css).toContain('--font-condensed:var(--ff-thunder)')
 })
 
 it('par tipográfico clásico cambia las familias', () => {

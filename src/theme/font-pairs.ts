@@ -10,6 +10,16 @@ const PAIRS: Record<FontPairId, Record<Role, string>> = {
     '--font-mono': 'var(--ff-jetbrains)',
     '--font-body': 'var(--ff-inter-tight)',
   },
+  // Thunder es muy condensada: solo para titulares y subtítulos. El cuerpo, la
+  // navegación y los textos corridos usan Archivo (--font-body). --font-grotesk solo
+  // se usa como fuente de titular en la escena "papel" (css-vars.ts), por eso
+  // también apunta a Thunder; --font-mono (etiquetas y kickers) no cambia.
+  thunder: {
+    '--font-grotesk': 'var(--ff-thunder)',
+    '--font-condensed': 'var(--ff-thunder)',
+    '--font-mono': 'var(--ff-jetbrains)',
+    '--font-body': 'var(--ff-archivo)',
+  },
   clasico: {
     '--font-grotesk': 'var(--ff-fraunces)',
     '--font-condensed': 'var(--ff-fraunces)',

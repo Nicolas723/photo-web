@@ -12,7 +12,7 @@ export type SceneTokens = {
 
 export type MotionIntensity = 'none' | 'subtle' | 'normal' | 'expressive'
 
-export type FontPairId = 'corte' | 'clasico'
+export type FontPairId = 'corte' | 'clasico' | 'thunder'
 
 /** PNG cuadrados del favicon generados en el servidor. */
 export type FaviconSet = { s32: string; s180: string; s512: string }

@@ -19,6 +19,7 @@ const COLORS = [
   ['line', 'Borde'],
 ] as const
 const PAIRS: { id: FontPairId; label: string }[] = [
+  { id: 'thunder', label: 'Thunder + Archivo' },
   { id: 'corte', label: 'Corte (Anton + Inter Tight)' },
   { id: 'clasico', label: 'Clásico (Fraunces)' },
 ]
