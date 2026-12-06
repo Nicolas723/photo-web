@@ -9,7 +9,7 @@ import { useSearchParam, writeSearchParam } from '@/lib/url-state'
 import { useMotion } from '@/components/motion/MotionProvider'
 import { UI } from '@/i18n/ui'
 import { Lightbox } from './Lightbox'
-import { SelectionContext, type Selection } from './selection'
+import { SelectionContext, ThumbOverlayContext, type Selection, type ThumbOverlay } from './selection'
 import { Slideshow } from './Slideshow'
 import { ViewSwitcher } from './ViewSwitcher'
 import { CarouselView } from './views/CarouselView'
@@ -27,11 +27,13 @@ type Props = {
   selection?: Selection
   /** Contenido extra al pie del lightbox para la foto abierta (p. ej. descarga). */
   lightboxFooter?: (photo: Photo) => ReactNode
+  /** Superposición por miniatura (esquina inferior derecha), sin abrir el visor. */
+  thumbOverlay?: ThumbOverlay
 }
 
 export const VIEW_PARAM = 'vista'
 
-export function Gallery({ photos: livePhotos, settings, locale, selection, lightboxFooter }: Props) {
+export function Gallery({ photos: livePhotos, settings, locale, selection, lightboxFooter, thumbOverlay }: Props) {
   const [lightbox, setLightbox] = useState<number | null>(null)
   // Con el lightbox abierto la lista se congela: un filtro externo que la encoja no debe dejar el índice fuera de rango.
   const [frozen, setFrozen] = useState<Photo[] | null>(null)
@@ -98,6 +100,7 @@ export function Gallery({ photos: livePhotos, settings, locale, selection, light
         )}
       </div>
       <SelectionContext.Provider value={selection ?? null}>
+      <ThumbOverlayContext.Provider value={thumbOverlay ?? null}>
       <div ref={container} data-gallery-view={current}>
         {current === 'grid' && <GridView {...view} columns={settings.gridColumns} />}
         {current === 'masonry' && <MasonryView {...view} />}
@@ -106,6 +109,7 @@ export function Gallery({ photos: livePhotos, settings, locale, selection, light
         {current === 'carousel' && <CarouselView {...view} />}
         {current === 'filmstrip' && <FilmstripView {...view} />}
       </div>
+      </ThumbOverlayContext.Provider>
       </SelectionContext.Provider>
       {lightbox !== null && (
         <Lightbox photos={photos} index={lightbox} locale={locale} onClose={() => {

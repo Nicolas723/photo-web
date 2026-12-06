@@ -166,11 +166,13 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
         locale={locale}
         selection={selection}
         lightboxFooter={(p) => (
-          <div className="flex flex-wrap items-center gap-4">
+          // Pegada bajo la foto: corazón a la izquierda, descarga a la derecha.
+          <div className="flex items-start justify-between gap-3">
             <FavoriteButton number={photos.findIndex((x) => x.id === p.id) + 1} favorite={favs.has(p.id)} locale={locale} onToggle={() => onFavorite(p.id)} />
             {canDownload && <DownloadPanel key={p.id} {...common} mode="single" photoId={p.id} />}
           </div>
         )}
+        thumbOverlay={(p) => <FavoriteButton thumb number={photos.findIndex((x) => x.id === p.id) + 1} favorite={favs.has(p.id)} locale={locale} onToggle={() => onFavorite(p.id)} />}
       />
       )}
       </div>

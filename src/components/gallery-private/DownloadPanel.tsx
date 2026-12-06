@@ -133,7 +133,7 @@ export function DownloadPanel({ token, locale, allowed, photos, selectedIds = []
   const mb = progress ? (progress.bytes / 1024 / 1024).toFixed(1) : '0.0'
   const showBlobWarning = chosen.length > 1 && typeof window !== 'undefined' && zipStrategy() === 'blob'
   return (
-    <div className="flex flex-col gap-3" data-download-panel={mode}>
+    <div className={`flex flex-col gap-3 ${single ? 'items-end' : ''}`} data-download-panel={mode}>
       <fieldset className="flex flex-wrap items-center gap-x-4" disabled={busy}>
         <legend className="sr-only">{tx.format}</legend>
         {offered.map((f) => (

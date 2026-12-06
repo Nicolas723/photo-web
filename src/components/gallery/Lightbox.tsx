@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Photo } from '@/content/model'
 import type { Locale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
 import { UI } from '@/i18n/ui'
+import { containRect, type Rect } from '@/lib/gallery/contain-rect'
 import { swipeDirection, wrapIndex } from '@/lib/gallery/nav'
 import { photoFallbackSrc } from '@/lib/photo-src'
 import { Picture } from '@/components/photo/Picture'
@@ -21,6 +22,7 @@ type Props = {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
+const BAR_GAP = 8
 const btn =
   'inline-flex min-h-11 min-w-11 items-center justify-center font-mono text-xs uppercase tracking-widest text-text transition-colors hover:text-accent'
 
@@ -31,6 +33,43 @@ export function Lightbox({ photos, index, locale, onClose, onIndexChange, footer
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
   const photo = photos[index]
+  const stage = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const [barH, setBarH] = useState(48)
+  const [rect, setRect] = useState<Rect | null>(null)
+  const hasFooter = Boolean(footer)
+  const natW = photo?.width
+  const natH = photo?.height
+  // Con footer se reserva su alto bajo la foto para que la barra siempre quepa.
+  const reserve = hasFooter ? barH + BAR_GAP : 0
+
+  // Rectángulo real de la imagen (object-fit: contain) dentro del escenario, sin la franja reservada.
+  const measure = useCallback(() => {
+    const el = stage.current
+    if (!el || !natW || !natH) return
+    const box = el.getBoundingClientRect()
+    setRect(containRect({ w: box.width, h: Math.max(box.height - reserve, 0) }, { w: natW, h: natH }))
+    const b = bar.current
+    if (b) setBarH(Math.ceil(b.getBoundingClientRect().height) || 48)
+  }, [natW, natH, reserve])
+
+  // Recalcula al cambiar de foto, al cargar la imagen y al cambiar el tamaño (ventana, escenario o barra).
+  useLayoutEffect(() => {
+    if (!hasFooter) return
+    measure()
+    const el = stage.current
+    const onLoad = () => measure()
+    el?.addEventListener('load', onLoad, true)
+    window.addEventListener('resize', measure)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (el) ro?.observe(el)
+    if (bar.current) ro?.observe(bar.current)
+    return () => {
+      el?.removeEventListener('load', onLoad, true)
+      window.removeEventListener('resize', measure)
+      ro?.disconnect()
+    }
+  }, [hasFooter, measure, index])
 
   const go = (dir: 1 | -1) => {
     setZoom(false)
@@ -98,6 +137,7 @@ export function Lightbox({ photos, index, locale, onClose, onIndexChange, footer
         </div>
       </div>
 
+      <div ref={stage} className="relative flex min-h-0 flex-1 flex-col">
       <div
         className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden ${zoom ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
         onPointerDown={onPointerDown}
@@ -107,7 +147,7 @@ export function Lightbox({ photos, index, locale, onClose, onIndexChange, footer
       >
         <div
           className="h-full w-full transition-transform duration-500 ease-out"
-          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom ? 2 : 1})` }}
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom ? 2 : 1})`, paddingBottom: reserve || undefined }}
         >
           <Picture key={photo.id} photo={photo} locale={locale} sizes="100vw" priority fit="contain" keepRatio={false} className="h-full w-full bg-transparent" />
         </div>
@@ -118,12 +158,23 @@ export function Lightbox({ photos, index, locale, onClose, onIndexChange, footer
           <span aria-hidden>→</span>
         </button>
       </div>
+      {/* La barra va pegada al borde inferior de la imagen, con su ancho. Con zoom se oculta (más simple que seguir la imagen ampliada). */}
+      {footer && (
+        <div
+          ref={bar}
+          data-lightbox-footer
+          className="absolute"
+          style={{ top: rect ? rect.y + rect.h + BAR_GAP : 0, left: rect?.x ?? 0, width: rect?.w, visibility: rect && !zoom ? 'visible' : 'hidden' }}
+        >
+          {footer}
+        </div>
+      )}
+      </div>
 
       <div className="px-4 py-3 font-mono text-xs text-muted">
         <span className="text-text">{t(photo.alt, locale)}</span>
         {meta.length > 0 && <span> · {meta.join(' · ')}</span>}
       </div>
-      {footer && <div className="px-4 pb-3">{footer}</div>}
     </div>,
     document.body,
   )

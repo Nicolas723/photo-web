@@ -6,7 +6,7 @@ import type { Locale } from '@/i18n/config'
 import { t } from '@/i18n/localize'
 import { UI } from '@/i18n/ui'
 import { Picture } from '@/components/photo/Picture'
-import { useSelection } from './selection'
+import { useSelection, useThumbOverlay } from './selection'
 
 type Props = {
   photo: Photo
@@ -27,17 +27,20 @@ export function PhotoButton({ photo, locale, sizes, onOpen, className = '', pict
   const selecting = selection?.active === true
   const marked = selecting && selection.selected.has(photo.id)
   const label = t(photo.alt, locale)
-  return (
+  const overlayFn = useThumbOverlay()
+  // Con la selección activa no hay corazón: el clic marca la foto.
+  const overlay = selecting ? null : overlayFn?.(photo)
+  const open = (
     <button
       type="button"
-      data-flip-id={photo.id}
+      data-flip-id={overlay ? undefined : photo.id}
       data-cursor="view"
       // Con la selección activa la etiqueta es fija: el estado lo anuncia solo aria-pressed (si cambiara también, se oiría dos veces).
       aria-label={`${selecting ? UI[locale].select : UI[locale].enlarge}: ${label}`}
       aria-pressed={selecting ? marked : undefined}
       onClick={onOpen}
-      className={`group relative block overflow-hidden text-left ${className}`}
-      style={style}
+      className={`group relative block overflow-hidden text-left ${overlay ? 'h-full w-full' : className}`}
+      style={overlay ? undefined : style}
     >
       <Picture
         photo={photo}
@@ -59,5 +62,13 @@ export function PhotoButton({ photo, locale, sizes, onOpen, className = '', pict
       )}
       {marked && <span aria-hidden className="pointer-events-none absolute inset-0 ring-2 ring-inset ring-accent" />}
     </button>
+  )
+  // Con superposición, el botón que abre el visor y la superposición son hermanos (no se anidan botones).
+  if (!overlay) return open
+  return (
+    <div data-flip-id={photo.id} className={`relative ${className}`} style={style}>
+      {open}
+      <div className="absolute bottom-1 right-1">{overlay}</div>
+    </div>
   )
 }
