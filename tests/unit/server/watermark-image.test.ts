@@ -37,8 +37,9 @@ vi.mock('@/server/media/storage', async (orig) => ({
 
 import { processPhoto } from '@/server/media/process'
 import { memoryStorage } from '@/server/media/storage'
-import { parseWatermark, watermarkHash, WatermarkImageError } from '@/server/media/watermark'
+import { parseWatermark, watermarkHash, watermarkImageOverlays, WatermarkImageError } from '@/server/media/watermark'
 import { confirmWatermarkImageFor } from '@/server/admin/watermark-image'
+import { deleteGalleryWithPhotos } from '@/server/admin/galleries'
 
 const input = { photoId: PID, originalKey: `originals/${PID}/x`, mime: 'image/jpeg' }
 const img = (position: 'center' | 'bottom-right' | 'tiled', key = KEY) =>
@@ -234,5 +235,40 @@ describe('autenticación', () => {
     expect(await confirmWatermarkImage(GID, KEY, settings)).toEqual({ ok: false, error })
     expect(w.writes).toEqual([])
     expect(s.keys()).toContain(KEY)
+  })
+})
+
+describe('marca de imagen en mosaico: la baldosa siempre cabe', () => {
+  it.each([
+    { name: 'PNG cuadrado al 60 % en 960×640', w: 960, h: 640, scale: 0.6, logo: [400, 400] },
+    { name: 'panorama 960×300 al 25 %', w: 960, h: 300, scale: 0.25, logo: [400, 400] },
+  ])('$name no lanza y conserva las dimensiones', async ({ w, h, scale, logo }) => {
+    const wm = parseWatermark({ enabled: true, kind: 'image', key: KEY, opacity: 0.5, scale, position: 'tiled' })
+    if (!wm.enabled || !('key' in wm)) throw new Error('marca inválida')
+    const overlays = await watermarkImageOverlays(w, h, wm, await logoPng(logo[0], logo[1]))
+    const base = await sharp({ create: { width: w, height: h, channels: 3, background: '#888' } }).jpeg().toBuffer()
+    const out = await sharp(base).composite(overlays).jpeg().toBuffer()
+    const meta = await sharp(out).metadata()
+    expect([meta.width, meta.height]).toEqual([w, h])
+  })
+})
+
+describe('borrar la galería purga sus marcas de agua', () => {
+  const fakeDb = (deleteError: unknown = null) => ({
+    rpc: async () => ({ data: [], error: null }),
+    from: () => ({ delete: () => ({ eq: async () => ({ error: deleteError }) }) }),
+  })
+  it('borra solo wm/<id>/ del bucket privado', async () => {
+    const s = memoryStorage()
+    await s.put('private', KEY, Buffer.from('x'), 'image/png')
+    await s.put('private', `wm/${OTHER_GID}/cccccccc-cccc-4ccc-8ccc-cccccccccccc.png`, Buffer.from('x'), 'image/png')
+    expect(await deleteGalleryWithPhotos(fakeDb() as never, s, GID)).toEqual({ photosDeleted: 0 })
+    expect(s.keys()).toEqual([`wm/${OTHER_GID}/cccccccc-cccc-4ccc-8ccc-cccccccccccc.png`])
+  })
+  it('si falla el borrado de la fila no toca las marcas', async () => {
+    const s = memoryStorage()
+    await s.put('private', KEY, Buffer.from('x'), 'image/png')
+    expect(await deleteGalleryWithPhotos(fakeDb({ message: 'x' }) as never, s, GID)).toBeNull()
+    expect(s.keys()).toEqual([KEY])
   })
 })

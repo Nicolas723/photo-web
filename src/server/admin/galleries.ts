@@ -454,6 +454,15 @@ export async function deleteGalleryWithPhotos(db: SupabaseClient, storage: Media
   }
   const del = await db.from('galleries').delete().eq('id', id)
   if (del.error) return null
+  // Marcas de agua de imagen de la galería (mejor esfuerzo, ya sin fila): prefijo exacto `wm/<uuid>/`.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    try {
+      const wm = (await storage.list('private', `wm/${id}/`, 1000)).map((o) => o.key).filter((k) => k.startsWith(`wm/${id}/`))
+      if (wm.length > 0) await storage.delete('private', wm)
+    } catch (e) {
+      console.error(`[galerias] galería ${id}: marcas de agua huérfanas en R2`, e instanceof Error ? e.message : e)
+    }
+  }
   console.info(`[galerias] galería ${id} borrada; fotos borradas: ${photos.length}`)
   return { photosDeleted: photos.length }
 }

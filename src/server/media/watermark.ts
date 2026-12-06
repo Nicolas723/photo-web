@@ -146,9 +146,9 @@ export async function watermarkImageOverlays(
   image: Buffer,
 ): Promise<OverlayOptions[]> {
   try {
-    const targetW = Math.max(8, Math.round(w * wm.scale))
+    const targetW = Math.min(w, Math.max(8, Math.round(w * wm.scale)))
     const { data, info } = await sharp(image, { limitInputPixels: 16_000_000 })
-      .resize({ width: targetW, height: Math.max(8, Math.round(h * 0.9)), fit: 'inside' })
+      .resize({ width: targetW, height: Math.min(h, Math.max(8, Math.round(h * 0.9))), fit: 'inside' })
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true })
@@ -161,9 +161,12 @@ export async function watermarkImageOverlays(
       const margin = Math.round(Math.min(w, h) * 0.03)
       return [{ input: tile, left: Math.max(0, w - info.width - margin), top: Math.max(0, h - info.height - margin) }]
     }
-    const gap = Math.round(info.width * 0.6)
+    // La separación se acota para que la baldosa con relleno nunca supere la previsualización
+    // (sharp lanza si la capa es mayor que la imagen).
+    const gapX = Math.max(0, Math.min(Math.round(info.width * 0.6), w - info.width))
+    const gapY = Math.max(0, Math.min(gapX, h - info.height))
     const padded = await sharp(tile)
-      .extend({ right: gap, bottom: gap, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .extend({ right: gapX, bottom: gapY, background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
       .toBuffer()
     return [{ input: padded, tile: true, gravity: 'northwest' }]
