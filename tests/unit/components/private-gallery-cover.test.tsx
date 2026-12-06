@@ -42,7 +42,7 @@ vi.mock('@/server/supabase', () => ({
 vi.mock('@/server/r2', () => ({ presignView: (k: string) => presign(k) }))
 vi.mock('@/server/env', () => ({ getServerEnv: () => null }))
 vi.mock('@/server/galleries/visitors', () => ({ listFavorites: async () => [] }))
-vi.mock('@/content/source', () => ({ getPublishedSource: () => ({ getSettings: async () => ({ footer: {} }) }) }))
+vi.mock('@/content/source', () => ({ getPublishedSource: () => ({ getSettings: async () => ({ siteName: 'Estudio Corte', footer: {} }), getTheme: async () => ({ brand: { logoUrl: null, logoWidth: null } }) }) }))
 vi.mock('@/app/g/[token]/actions', () => ({ enterGallery: async () => null }))
 vi.mock('@/app/g/[token]/favorites-actions', () => ({ identifyVisitor: vi.fn(), toggleFavoriteAction: vi.fn() }))
 
@@ -85,8 +85,30 @@ describe('portada: puerta vs galería', () => {
     expect(hero).toHaveTextContent('TEXTO-DE-PORTADA')
     expect(hero).toHaveTextContent('14 de diciembre de 2026')
     expect(hero.querySelector('img')!.getAttribute('srcset')).toMatch(/1600w.*2400w/)
-    expect(hero.querySelector('a')).toHaveAttribute('href', '#fotos')
+    expect(hero.querySelector('button')).toHaveAccessibleName('Ver fotos')
     expect(container.querySelector('#fotos')).not.toBeNull()
+  })
+
+  it('portada a pantalla completa con punto de enfoque y crédito de marca', async () => {
+    st.access = { galleryId: row.id, visitorId: null }
+    const saved = row.cover
+    ;(row as { cover: unknown }).cover = { ...saved, focusX: 30, focusY: 80 }
+    const withFocus = render(await renderPage())
+    const hero = withFocus.container.querySelector('[data-slot="gallery-cover"]')!
+    expect((hero.querySelector('img') as HTMLImageElement).style.objectPosition).toBe('30% 80%')
+    expect(hero.className).toContain('min-h-[100svh]')
+    expect(hero).toHaveTextContent('Estudio Corte')
+    withFocus.unmount()
+    ;(row as { cover: unknown }).cover = saved
+    const centred = render(await renderPage())
+    expect((centred.container.querySelector('[data-slot="gallery-cover"] img') as HTMLImageElement).style.objectPosition).toBe('50% 50%')
+  })
+
+  it('sin acceso no hay portada, texto ni crédito de marca', async () => {
+    const { container } = render(await renderPage())
+    expect(container.querySelector('[data-slot="gallery-cover"]')).toBeNull()
+    expect(container.innerHTML).not.toContain('Estudio Corte')
+    expect(container.innerHTML).not.toContain('TEXTO-DE-PORTADA')
   })
 
   it('sin portada, la galería no añade hero', async () => {

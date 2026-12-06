@@ -25,6 +25,16 @@ describe('galleryCoverSchema', () => {
     expect(galleryCoverSchema.safeParse({ ...cover, text: 'x'.repeat(121) }).success).toBe(false)
     expect(galleryCoverSchema.safeParse({ ...cover, photoId: 'abc' }).success).toBe(false)
   })
+
+  it('el punto de enfoque es opcional, entero y de 0 a 100', () => {
+    const sin = galleryCoverSchema.parse(cover)
+    expect(sin.focusX).toBeUndefined()
+    expect(sin.focusY).toBeUndefined()
+    expect(galleryCoverSchema.parse({ ...cover, focusX: 30, focusY: 80 })).toMatchObject({ focusX: 30, focusY: 80 })
+    expect(galleryCoverSchema.safeParse({ ...cover, focusX: 101 }).success).toBe(false)
+    expect(galleryCoverSchema.safeParse({ ...cover, focusX: 12.5 }).success).toBe(false)
+    expect(galleryCoverSchema.safeParse({ ...cover, focusY: -1 }).success).toBe(false)
+  })
 })
 
 describe('parsers tolerantes', () => {

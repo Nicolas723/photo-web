@@ -8,11 +8,15 @@ import { Gallery } from '@/components/gallery/Gallery'
 import type { Selection } from '@/components/gallery/selection'
 import { DownloadPanel, type DownloadablePhoto } from './DownloadPanel'
 import { FavoriteButton } from './FavoriteButton'
+import { CoverArrow } from './CoverArrow'
 import { PhotoDownload } from './PhotoDownload'
 import { NamePrompt } from './NamePrompt'
 
 /** Portada ya resuelta en el servidor (URLs firmadas); solo existe después de entrar. */
-export type CoverHero = { src: string; srcSet: string; text: string; textColor: string }
+export type CoverHero = { src: string; srcSet: string; text: string; textColor: string; focusX: number; focusY: number }
+
+/** Marca publicada del sitio para el crédito de la portada. */
+export type CoverBrand = { logoUrl: string | null; logoWidth?: number | null; name: string }
 
 type Props = {
   token: string
@@ -30,17 +34,18 @@ type Props = {
   /** Favoritas del visitante (cargadas en el servidor); `null` si aún no se ha identificado. */
   initialFavorites: string[] | null
   cover?: CoverHero | null
+  brand?: CoverBrand
   /** Fecha de sesión ya formateada; vacía si no hay. */
   sessionDate?: string
 }
 
 const TEXT = {
-  es: { select: 'Seleccionar fotos', selectDone: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas', viewPhotos: 'Ver fotos', noFavs: 'Todavía no has marcado ninguna favorita. Marca el corazón de una foto para verla aquí.' },
-  en: { select: 'Select photos', selectDone: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites', viewPhotos: 'View photos', noFavs: 'You have not marked any favorites yet. Tap the heart on a photo to see it here.' },
+  es: { select: 'Seleccionar fotos', selectDone: 'Terminar selección', mine: (n: number) => `Mis favoritas (${n})`, failed: 'No se pudo guardar la favorita.', toolbar: 'Favoritas', noFavs: 'Todavía no has marcado ninguna favorita. Marca el corazón de una foto para verla aquí.' },
+  en: { select: 'Select photos', selectDone: 'Finish selecting', mine: (n: number) => `My favorites (${n})`, failed: 'The favorite could not be saved.', toolbar: 'Favorites', noFavs: 'You have not marked any favorites yet. Tap the heart on a photo to see it here.' },
 } as const
 
 /** Galería del cliente: reutiliza la `Gallery` pública con fuentes WebP firmadas y descargas. */
-export function PrivateGallery({ token, zipHost, clientName, photos, downloadable, downloadFormats, locale, defaultView, enabledViews, initialFavorites, cover = null, sessionDate = '' }: Props) {
+export function PrivateGallery({ token, zipHost, clientName, photos, downloadable, downloadFormats, locale, defaultView, enabledViews, initialFavorites, cover = null, brand, sessionDate = '' }: Props) {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const canDownload = downloadFormats.length > 0
@@ -108,15 +113,27 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
   return (
     <>
       {cover && (
-        <section data-slot="gallery-cover" aria-label={clientName} className="relative isolate flex min-h-[70dvh] w-full items-end justify-center overflow-hidden">
+        <section data-slot="gallery-cover" aria-label={clientName} className="relative isolate flex min-h-[100svh] w-full items-center justify-center overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element -- previsualización firmada de R2 */}
-          <img src={cover.src} srcSet={cover.srcSet} sizes="100vw" alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
-          <div className="flex max-w-3xl flex-col items-center gap-3 px-6 py-12 text-center" style={{ color: cover.textColor, textShadow: '0 1px 12px rgb(0 0 0 / 0.35)' }}>
-            {cover.text && <p className="font-display text-4xl sm:text-6xl">{cover.text}</p>}
+          <img src={cover.src} srcSet={cover.srcSet} sizes="100vw" alt="" style={{ objectPosition: `${cover.focusX}% ${cover.focusY}%` }} className="absolute inset-0 -z-10 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-black/30" />
+          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-1/3 bg-gradient-to-t from-black/50 to-transparent" />
+          {brand && (
+            <div className="absolute right-6 top-6 text-white" style={{ textShadow: '0 1px 8px rgb(0 0 0 / 0.4)' }}>
+              {brand.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- logo publicado del sitio
+                <img src={brand.logoUrl} alt={brand.name} className="h-6 w-auto" />
+              ) : (
+                <span className="font-mono text-xs uppercase tracking-widest">{brand.name}</span>
+              )}
+            </div>
+          )}
+          <div className="flex max-w-5xl flex-col items-center gap-4 px-6 text-center" style={{ color: cover.textColor, textShadow: '0 1px 16px rgb(0 0 0 / 0.35)' }}>
+            {cover.text && <p className="display text-balance text-[clamp(2.5rem,8vw,6.5rem)] uppercase">{cover.text}</p>}
             {sessionDate && <p className="font-mono text-sm uppercase tracking-widest">{sessionDate}</p>}
-            <a href="#fotos" className="mt-2 inline-flex min-h-11 items-center border border-current px-5 font-mono text-xs uppercase tracking-widest">
-              {tx.viewPhotos}
-            </a>
+          </div>
+          <div className="absolute inset-x-0 bottom-8 flex justify-center" style={{ color: cover.textColor }}>
+            <CoverArrow locale={locale} />
           </div>
         </section>
       )}
@@ -158,7 +175,7 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
           <DownloadPanel {...common} selectedIds={[...selected]} />
         </section>
       )}
-      <div id="fotos" className="scroll-mt-4 flex flex-col gap-8">
+      <div id="fotos" tabIndex={-1} className="scroll-mt-4 flex flex-col gap-8 outline-none">
       {onlyFavs && shown.length === 0 ? (
         <p role="status" className="font-mono text-sm text-muted">
           {tx.noFavs}

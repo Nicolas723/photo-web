@@ -65,6 +65,9 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
   const views = enabledViews.length ? enabledViews : [...VIEW_IDS]
   const defaultView = g.defaultView && views.includes(g.defaultView) ? g.defaultView : views[0]
   const cover = buildCover(parseGalleryCover(row.cover), photos)
+  // Marca publicada para el crédito de la portada: solo se lee después de entrar.
+  const [theme, settings] = await Promise.all([getPublishedSource().getTheme(), getPublishedSource().getSettings()])
+  const brand = { logoUrl: theme.brand.logoUrl, logoWidth: theme.brand.logoWidth, name: settings.siteName }
   return (
     <GalleryStyleFrame style={style}>
       <PrivateGallery
@@ -79,6 +82,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
         enabledViews={views}
         initialFavorites={initialFavorites}
         cover={cover}
+        brand={brand}
         sessionDate={formatSessionDate(row.session_date, locale)}
       />
     </GalleryStyleFrame>
@@ -94,7 +98,7 @@ function buildCover(cover: ReturnType<typeof parseGalleryCover>, photos: Photo[]
   const big = all.filter((s) => s.w >= 1600)
   const sources = big.length ? big : all
   const largest = sources[sources.length - 1]
-  return { src: largest.url, srcSet: sources.map((s) => `${s.url} ${s.w}w`).join(', '), text: cover.text, textColor: cover.textColor }
+  return { src: largest.url, srcSet: sources.map((s) => `${s.url} ${s.w}w`).join(', '), text: cover.text, textColor: cover.textColor, focusX: cover.focusX ?? 50, focusY: cover.focusY ?? 50 }
 }
 
 /** Host del endpoint S3 de R2: el service worker del ZIP solo descarga de él. */

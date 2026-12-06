@@ -18,6 +18,9 @@ export const galleryCoverSchema = z.object({
   photoId: z.string().uuid(),
   text: z.string().max(120),
   textColor: hex,
+  /** Punto de enfoque (% de la foto); sin él, centrada (50/50). */
+  focusX: z.number().int().min(0).max(100).optional(),
+  focusY: z.number().int().min(0).max(100).optional(),
 })
 export type GalleryCover = z.infer<typeof galleryCoverSchema>
 
