@@ -46,7 +46,8 @@ export function PublishBar({ pending, onPublish = publishDrafts, onDiscard = dis
   const statusRef = useRef<HTMLParagraphElement>(null)
   // En los editores del borrador la barra se ve siempre (en reposo si no hay cambios), para que
   // "Publicar" sea descubrible; en el resto del panel solo aparece con cambios pendientes.
-  const showIdle = !pending && isDraftEditorPath(usePathname() ?? '')
+  const pathname = usePathname() ?? ''
+  const showIdle = !pending && isDraftEditorPath(pathname)
 
   function run(action: () => Promise<DraftActionResult>, done: string) {
     setMessage('')
