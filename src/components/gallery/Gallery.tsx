@@ -75,7 +75,6 @@ export function Gallery({ photos: livePhotos, settings, locale, selection, light
       targets: container.current.querySelectorAll('[data-flip-id]'),
       duration: 0.6 * scale,
       ease: 'power3.inOut',
-      absolute: true,
       nested: true,
       prune: true,
       onEnter: (els) => gsap.fromTo(els, { opacity: 0 }, { opacity: 1, duration: 0.4 * scale }),

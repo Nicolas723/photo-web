@@ -17,7 +17,7 @@ export function CarouselView({ photos, locale, onOpen }: ViewProps) {
   }
 
   return (
-    <div role="region" aria-roledescription={ui.carousel} aria-label={ui.gallery} className="relative">
+    <div role="region" aria-roledescription={ui.carousel} aria-label={ui.gallery} className="relative min-w-0 max-w-full overflow-hidden">
       <div
         ref={track}
         tabIndex={0}
@@ -25,7 +25,7 @@ export function CarouselView({ photos, locale, onOpen }: ViewProps) {
           if (e.key === 'ArrowRight') step(1)
           if (e.key === 'ArrowLeft') step(-1)
         }}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 outline-offset-4 [scrollbar-width:thin]"
+        className="flex max-w-full snap-x snap-mandatory gap-4 overflow-x-auto pb-4 outline-offset-4 [scrollbar-width:thin]"
       >
         {photos.map((p, i) => (
           <div key={p.id} data-slide className="flex-none snap-start" style={{ height: 'min(70svh, 720px)', aspectRatio: `${p.width} / ${p.height}`, maxWidth: '88vw' }}>

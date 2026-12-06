@@ -34,13 +34,13 @@ export function Marquee({ items, speed = 40, outline = true, className = '' }: P
 
   if (!marquee) {
     return (
-      <div className={`overflow-hidden ${className}`}>
+      <div className={`overflow-hidden py-[0.08em] ${className}`}>
         <Row items={items} outline={outline} wrap />
       </div>
     )
   }
   return (
-    <div className={`overflow-hidden ${className}`}>
+    <div className={`overflow-hidden py-[0.08em] ${className}`}>
       <div ref={first} className="flex w-max animate-[marquee_linear_infinite]" style={{ animationDuration: `${duration}s` }}>
         <Row items={items} outline={outline} />
         <Row items={items} outline={outline} copy />
