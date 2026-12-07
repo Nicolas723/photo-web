@@ -67,7 +67,7 @@ async function GalleryContent({ params }: { params: PageProps<'/g/[token]'>['par
   const cover = buildCover(parseGalleryCover(row.cover), photos)
   // Marca publicada para el crédito de la portada: solo se lee después de entrar.
   const [theme, settings] = await Promise.all([getPublishedSource().getTheme(), getPublishedSource().getSettings()])
-  const brand = { logoUrl: theme.brand.logoUrl ?? theme.brand.logoLightUrl, logoWidth: theme.brand.logoWidth, name: settings.siteName }
+  const brand = { logoUrl: theme.brand.logoUrl ?? theme.brand.logoLightUrl, logoWidth: theme.brand.logoUrl ? theme.brand.logoWidth : theme.brand.logoLightWidth, name: settings.siteName }
   return (
     <GalleryStyleFrame style={style}>
       <PrivateGallery
