@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import type { GalleryActionResult } from '@/app/admin/(panel)/galerias/actions'
 import type { GalleryCover } from '@/lib/gallery/style-schema'
+import { FocalPointPicker } from './FocalPointPicker'
 import { HexField } from './GalleryStyleEditor'
 
 export type CoverPhoto = { photoId: string; thumbUrl?: string; name: string }
@@ -15,8 +16,19 @@ export function GalleryCoverEditor({ galleryId, photos, initial, onSave }: Props
   const [photoId, setPhotoId] = useState(initial?.photoId ?? '')
   const [text, setText] = useState(initial?.text ?? '')
   const [textColor, setTextColor] = useState(initial?.textColor ?? '#ffffff')
+  const [focusX, setFocusX] = useState(initial?.focusX ?? 50)
+  const [focusY, setFocusY] = useState(initial?.focusY ?? 50)
   const [message, setMessage] = useState('')
   const [busy, start] = useTransition()
+
+  const chosen = photos.find((p) => p.photoId === photoId)
+  const pos = `${focusX}% ${focusY}%`
+  const choose = (id: string) => {
+    if (id === photoId) return
+    setPhotoId(id)
+    setFocusX(50)
+    setFocusY(50)
+  }
 
   const run = (value: GalleryCover | null) => {
     setMessage('')
@@ -28,6 +40,8 @@ export function GalleryCoverEditor({ galleryId, photos, initial, onSave }: Props
           if (!value) {
             setPhotoId('')
             setText('')
+            setFocusX(50)
+            setFocusY(50)
           }
         } else setMessage(r.error === 'invalid' ? 'Elige una foto lista de esta galería.' : 'No se pudo guardar la portada.')
       } catch {
@@ -51,7 +65,7 @@ export function GalleryCoverEditor({ galleryId, photos, initial, onSave }: Props
             {photos.map((p) => (
               <li key={p.photoId}>
                 <label className="relative block cursor-pointer has-[:checked]:outline has-[:checked]:outline-2 has-[:checked]:outline-offset-2 has-[:checked]:outline-accent has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
-                  <input type="radio" name="cover-photo" value={p.photoId} checked={photoId === p.photoId} onChange={() => setPhotoId(p.photoId)} className="sr-only" />
+                  <input type="radio" name="cover-photo" value={p.photoId} checked={photoId === p.photoId} onChange={() => choose(p.photoId)} className="sr-only" />
                   {p.thumbUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- miniatura firmada de R2
                     <img src={p.thumbUrl} alt={p.name} loading="lazy" className="aspect-[4/3] w-full object-cover" />
@@ -64,6 +78,30 @@ export function GalleryCoverEditor({ galleryId, photos, initial, onSave }: Props
           </ul>
         </fieldset>
       )}
+      {chosen?.thumbUrl && (
+        <div className="grid gap-3">
+          <p className={label}>Punto de enfoque</p>
+          <FocalPointPicker src={chosen.thumbUrl} alt={chosen.name} x={focusX} y={focusY} onChange={(x, y) => { setFocusX(x); setFocusY(y) }} />
+          <div className="flex flex-wrap items-end gap-6" aria-label="Vista previa de la portada">
+            {[
+              { name: 'Computador', cls: 'aspect-video w-72 max-w-full' },
+              { name: 'Celular', cls: 'aspect-[9/16] w-28' },
+            ].map((f) => (
+              <figure key={f.name} className="grid gap-1">
+                <div data-slot={`cover-preview-${f.name.toLowerCase()}`} className={`relative isolate overflow-hidden ${f.cls}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- miniatura firmada de R2 */}
+                  <img src={chosen.thumbUrl} alt="" style={{ objectPosition: pos }} className="absolute inset-0 h-full w-full object-cover" />
+                  <div aria-hidden="true" className="absolute inset-0 bg-black/30" />
+                  <p aria-hidden="true" className="display absolute inset-0 grid place-items-center p-2 text-center text-base uppercase" style={{ color: textColor }}>
+                    {text}
+                  </p>
+                </div>
+                <figcaption className={label}>{f.name}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-6">
         <div className="grid gap-1">
           <label htmlFor="cover-text" className={label}>
@@ -74,7 +112,7 @@ export function GalleryCoverEditor({ galleryId, photos, initial, onSave }: Props
         <HexField text="Color del texto" value={textColor} onChange={setTextColor} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={busy || !photoId} onClick={() => run({ photoId, text: text.trim(), textColor })} className={`${button} border-accent text-accent`}>
+        <button type="button" disabled={busy || !photoId} onClick={() => run({ photoId, text: text.trim(), textColor, focusX, focusY })} className={`${button} border-accent text-accent`}>
           {busy ? 'Guardando…' : 'Guardar portada'}
         </button>
         {initial && (

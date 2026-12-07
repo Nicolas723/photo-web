@@ -126,7 +126,7 @@ test.describe('galerías: feedback del fotógrafo', () => {
       .from('galleries')
       .update({
         style: { bg: { kind: 'gradient', from: '#102030', to: '#304050', direction: 'to-br' }, text: '#f5f5f5', accent: '#ffcc66' },
-        cover: { photoId: coverPhoto, text: 'Portada E2E', textColor: '#ffffff' },
+        cover: { photoId: coverPhoto, text: 'Portada E2E', textColor: '#ffffff', focusX: 20, focusY: 70 },
       })
       .eq('id', galleryId)
     expect(error).toBeNull()
@@ -148,6 +148,12 @@ test.describe('galerías: feedback del fotógrafo', () => {
       await expect(client.locator('[data-slot="gallery-cover"]')).toBeVisible({ timeout: 30_000 })
       await expect(client.getByText('Portada E2E')).toBeVisible()
       await expect(client.getByText('14 de marzo de 2026')).toBeVisible()
+      // Punto de enfoque guardado y flecha que baja a las fotos.
+      expect(await client.locator('[data-slot="gallery-cover"] img').evaluate((el) => getComputedStyle(el).objectPosition)).toBe('20% 70%')
+      await client.locator('[data-slot="gallery-cover"]').getByRole('button', { name: 'Ver fotos' }).click()
+      await expect(client.locator('#fotos')).toBeFocused()
+      // La página es corta: basta con que haya bajado y las fotos ya no queden bajo la portada.
+      await expect.poll(() => client.evaluate(() => window.scrollY)).toBeGreaterThan(100)
       expect(await client.locator('[data-slot="gallery-frame"]').evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('linear-gradient')
 
       // Corazón en cada miniatura (botón aparte del que abre el visor).
