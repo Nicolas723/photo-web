@@ -24,6 +24,12 @@ describe('FocalPointPicker', () => {
     expect(onChange).toHaveBeenCalledWith(25, 75)
   })
 
+  it('ignora los botones no primarios', () => {
+    const { onChange, area } = picker()
+    fireEvent.pointerDown(area, { clientX: 100, clientY: 100, button: 2 })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('arrastrar fuera de la imagen se limita a 0-100', () => {
     const { onChange, area } = picker()
     fireEvent.pointerDown(area, { clientX: 100, clientY: 100 })

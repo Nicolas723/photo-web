@@ -14,7 +14,7 @@ export function CoverArrow({ locale }: { locale: Locale }) {
     target.focus({ preventScroll: true })
   }
   return (
-    <button type="button" onClick={go} aria-label={LABEL[locale]} className="inline-flex size-11 items-center justify-center rounded-full text-current">
+    <button type="button" onClick={go} aria-label={LABEL[locale]} className="pointer-events-auto inline-flex size-11 items-center justify-center rounded-full text-current">
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-8 motion-safe:animate-bounce" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 4v16M5 13l7 7 7-7" />
       </svg>

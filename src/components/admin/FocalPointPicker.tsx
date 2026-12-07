@@ -18,6 +18,7 @@ export function FocalPointPicker({ src, alt, x, y, onChange }: Props) {
     onChange(clamp(((e.clientX - r.left) / r.width) * 100), clamp(((e.clientY - r.top) / r.height) * 100))
   }
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button > 0) return
     pressed.current = true
     e.currentTarget.setPointerCapture?.(e.pointerId)
     fromPointer(e)

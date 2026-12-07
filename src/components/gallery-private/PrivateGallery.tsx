@@ -122,17 +122,17 @@ export function PrivateGallery({ token, zipHost, clientName, photos, downloadabl
             <div className="absolute right-6 top-6 text-white" style={{ textShadow: '0 1px 8px rgb(0 0 0 / 0.4)' }}>
               {brand.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- logo publicado del sitio
-                <img src={brand.logoUrl} alt={brand.name} className="h-6 w-auto" />
+                <img src={brand.logoUrl} alt={brand.name} height={24} width={brand.logoWidth ? Math.round((brand.logoWidth * 24) / 160) : undefined} className="h-6 w-auto" />
               ) : (
                 <span className="font-mono text-xs uppercase tracking-widest">{brand.name}</span>
               )}
             </div>
           )}
-          <div className="flex max-w-5xl flex-col items-center gap-4 px-6 text-center" style={{ color: cover.textColor, textShadow: '0 1px 16px rgb(0 0 0 / 0.35)' }}>
+          <div className="flex max-w-5xl flex-col items-center gap-4 px-6 pb-28 pt-20 text-center" style={{ color: cover.textColor, textShadow: '0 1px 16px rgb(0 0 0 / 0.35)' }}>
             {cover.text && <p className="display text-balance text-[clamp(2.5rem,8vw,6.5rem)] uppercase">{cover.text}</p>}
             {sessionDate && <p className="font-mono text-sm uppercase tracking-widest">{sessionDate}</p>}
           </div>
-          <div className="absolute inset-x-0 bottom-8 flex justify-center" style={{ color: cover.textColor }}>
+          <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center" style={{ color: cover.textColor }}>
             <CoverArrow locale={locale} />
           </div>
         </section>
